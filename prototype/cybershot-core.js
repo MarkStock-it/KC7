@@ -595,7 +595,7 @@ function cyberDateTime(d) {
 // ISOSpeedRatings, ExifVersion 0221, DateTimeOriginal/Digitized, ColorSpace 1
 function cyberBuildExif(dateStr, iso) {
   const asc = s => { const a = []; for (let i = 0; i < s.length; i++) a.push(s.charCodeAt(i) & 255); a.push(0); return a; };
-  const make = asc('SONY'), model = asc('DSC-W80'), soft = asc('Cyber-shot prototype'), dt = asc(dateStr);
+  const make = asc('SONY'), model = asc('DSC-W80'), soft = asc('KC7 emulation - Cyber-shot prototype'), dt = asc(dateStr);
   const isoV = Math.max(1, Math.min(65535, Math.round(iso || 100)));
   const mkO = 74, mdO = mkO + make.length, swO = mdO + model.length, dtO = swO + soft.length;
   let exifO = dtO + dt.length; if (exifO & 1) exifO++;
@@ -823,7 +823,7 @@ const CYBER_PROFILE = {
   id: 'cyber',
   make: 'SONY',
   model: 'DSC-W80',
-  software: 'Cyber-shot prototype',
+  software: 'KC7 emulation - Cyber-shot prototype',
   label: 'CYB',
   name: 'Sony Cyber-shot DSC-W80',
   mark: 'Cyber-shot',

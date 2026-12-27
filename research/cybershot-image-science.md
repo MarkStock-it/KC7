@@ -44,7 +44,7 @@ at the end.
   table per photo; files with every table pair stay in a roughly 1.6-2.9 MB
   range.
 - FACT: ExifVersion 0221, Make SONY, Model DSC-W80 / DSC-H3. The prototype
-  adds Software "Cyber-shot prototype" and an sRGB ICC profile.
+  adds Software "KC7 emulation - Cyber-shot prototype" and an sRGB ICC profile.
 
 ### Tone curve (Kodak gray strip, multi target)
 

@@ -57,6 +57,19 @@ check('Cyber-shot has its own quantisation library', JSON.stringify(CYBER.Q) !==
   CYBER.Q.length + ' measured sets, finest Y sum ' + CYBER.Q[0].slice(0, 64).reduce((a, b) => a + b, 0));
 check('camera identity', P.make === 'Panasonic' && P.model === 'DMC-LS2' && P.filePrefix === 'ls2_proto');
 check('F30 camera identity unchanged', html.includes("window.F30 = { process: process, encodeJPEG: encodeJPEG, Q: F30_Q, ISO: ISO, curveCode: curveCode, crop: f30Crop };"));
+const EXIF_SOFT = { f30: 'KC7 emulation - F30 prototype', ls2: 'KC7 emulation - LS2 prototype', cyber: 'KC7 emulation - Cyber-shot prototype' };
+check('profiles carry the emulation Software label',
+  P.software === EXIF_SOFT.ls2 && CP.software === EXIF_SOFT.cyber && html.includes("software: '" + EXIF_SOFT.f30 + "'"),
+  P.software + ' / ' + CP.software);
+const exifAscii = (core, opts) => Buffer.from(core.encodeJPEG({ width: 64, height: 48, data: new Uint8ClampedArray(64 * 48 * 4).fill(128) }, opts).data).toString('latin1');
+const f30ex = exifAscii(F30, { iso: 100, date: '2026:12:27 12:00:00' });
+const ls2ex = exifAscii(LS2, { iso: 80, quality: 'fine', date: '2026:12:27 12:00:00' });
+const cybex = exifAscii(CYBER, { iso: 100, date: '2026:12:27 12:00:00' });
+check('all three encoders write an emulation label in EXIF Software',
+  f30ex.includes(EXIF_SOFT.f30) && ls2ex.includes(EXIF_SOFT.ls2) && cybex.includes(EXIF_SOFT.cyber) &&
+  /emulat/i.test(f30ex) && /emulat/i.test(ls2ex) && /emulat/i.test(cybex) &&
+  f30ex.includes('FUJIFILM') && f30ex.includes('FinePix F30') && ls2ex.includes('Panasonic') && ls2ex.includes('DMC-LS2') &&
+  cybex.includes('SONY') && cybex.includes('DSC-W80'));
 
 console.log('SEPARATE PARAMETERS');
 check('quantisation libraries differ',

@@ -282,7 +282,7 @@ function jpeg(){
   const ps = segList(port);
   check('portrait two DQT segments, four DHT segments, no DRI', ps.filter(v => v === 0xDB).length === 2 && ps.filter(v => v === 0xC4).length === 4 && !ps.includes(0xDD));
   const ascii = Buffer.from(land.data.slice(0, 1200)).toString('latin1');
-  check('compact EXIF Make/Model/Software', ascii.includes('Panasonic') && ascii.includes('DMC-LS2') && ascii.includes('LS2 prototype') && ascii.includes('0220'));
+  check('compact EXIF Make/Model/emulation Software', ascii.includes('Panasonic') && ascii.includes('DMC-LS2') && ascii.includes('KC7 emulation - LS2 prototype') && ascii.includes('0220'));
   check('no JFIF APP0', (() => { let p = 2; while (p < land.data.length - 4) { const m = land.data[p + 1]; if (m === 0xDA) break; if (m === 0xE0) return false; if (m === 0xE1 || m === 0xE2 || m === 0xDB || m === 0xC4 || m === 0xC0 || m === 0xDD) { p += 2 + ((land.data[p + 2] << 8) | land.data[p + 3]); continue; } p++; } return true; })());
   // bigger textured image for quality/size check
   const W = 256, H = 192, d = new Uint8ClampedArray(W * H * 4);

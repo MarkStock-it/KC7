@@ -122,7 +122,7 @@ def check_exif(im, iso):
         msgs.append('Make %r' % ex.get(0x010F))
     if (ex.get(0x0110) or '').strip() != 'DMC-LS2':
         msgs.append('Model %r' % ex.get(0x0110))
-    if ex.get(0x0131) != 'LS2 prototype':
+    if ex.get(0x0131) != 'KC7 emulation - LS2 prototype' or 'emulat' not in (ex.get(0x0131) or '').lower():
         msgs.append('Software %r' % ex.get(0x0131))
     for tag, label in ((0x0132, 'DateTime'), (0x9003, 'DateTimeOriginal'), (0x9004, 'DateTimeDigitized')):
         v = ex.get(tag) if tag == 0x0132 else ifd.get(tag)

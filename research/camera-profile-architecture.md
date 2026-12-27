@@ -33,7 +33,7 @@ prototype/
 | field | F30 | LS2 |
 | --- | --- | --- |
 | `id`, `name`, `label`, `mark`, `title` | f30 / Fujifilm FinePix F30 / F30 / FinePix F30 / "Fujifilm FinePix F30 rendering prototype" | ls2 / Panasonic Lumix DMC-LS2 / LS2 / Lumix DMC-LS2 / "Panasonic Lumix DMC-LS2 rendering prototype" |
-| `make`, `model`, `software` | FUJIFILM / FinePix F30 / F30 prototype | Panasonic / DMC-LS2 / LS2 prototype |
+| `make`, `model`, `software` | FUJIFILM / FinePix F30 / KC7 emulation - F30 prototype | Panasonic / DMC-LS2 / KC7 emulation - LS2 prototype |
 | `version` | `f30-core-inline` | `ls2-core-1.0` |
 | `core` | `window.F30` | `window.LS2` |
 | `isoValues`, `defaultIso` | 100..3200 / 100 | 80, 100, 200, 400 / 80 |

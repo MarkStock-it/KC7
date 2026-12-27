@@ -230,7 +230,7 @@ targets at ISO 80.
   portrait; baseline DCT, standard Annex K Huffman tables (same tables as
   every LS2 file), zigzag quantisation from the 20 measured table pairs.
 - Segment layout exactly as measured: APP1 Exif (compact prototype EXIF:
-  Make Panasonic, Model DMC-LS2, Software `LS2 prototype`, DateTime,
+  Make Panasonic, Model DMC-LS2, Software `KC7 emulation - LS2 prototype`, DateTime,
   ExifVersion 0220, DateTimeOriginal/Digitized, ISO, ColorSpace 1) then
   APP2 sRGB ICC (prototype addition; original files are untagged), DQT
   (one 132-length segment landscape; two 67-length segments portrait),

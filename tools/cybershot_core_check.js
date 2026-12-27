@@ -329,9 +329,9 @@ function jpeg() {
     }
     return segs.join(',') === [0xE1, 0xE2, 0xDB, 0xC4, 0xC0, 0xDA].join(',');
   })());
-  check('EXIF carries SONY / DSC-W80 / prototype software / ExifVersion 0221',
+  check('EXIF carries SONY / DSC-W80 / emulation software / ExifVersion 0221',
     bytes.includes(Buffer.from('SONY')) && bytes.includes(Buffer.from('DSC-W80')) &&
-    bytes.includes(Buffer.from('Cyber-shot prototype')) && bytes.includes(Buffer.from('0221')));
+    bytes.includes(Buffer.from('KC7 emulation - Cyber-shot prototype')) && bytes.includes(Buffer.from('0221')));
   check('sRGB ICC profile present (APP2, prototype addition)', bytes.includes(Buffer.from('ICC_PROFILE')));
   check('one DHT segment with four standard Huffman tables (418 bytes)', (() => {
     let i = 2;

@@ -511,7 +511,7 @@ const ICC_SRGB = (() => {
 const ICC_HEADER = [0x49, 0x43, 0x43, 0x5F, 0x50, 0x52, 0x4F, 0x46, 0x49, 0x4C, 0x45, 0];
 
 /* compact prototype EXIF (Exif 2.2, little-endian TIFF) in APP1: Make
-   Panasonic, Model DMC-LS2, Software "LS2 prototype", DateTime,
+   Panasonic, Model DMC-LS2, Software "KC7 emulation - LS2 prototype", DateTime,
    ExifVersion 0220, DateTimeOriginal, DateTimeDigitized,
    ISOSpeedRatings, ColorSpace 1. The original LS2 APP1 is 14-27 kB
    (Panasonic MakerNote and preview); the prototype writes only the
@@ -529,7 +529,7 @@ function ls2DateTime(d) {
 }
 function ls2BuildExif(dateStr, iso) {
   const asc = s => { const a = []; for (let i = 0; i < s.length; i++) a.push(s.charCodeAt(i) & 255); a.push(0); return a; };
-  const make = asc('Panasonic'), model = asc('DMC-LS2'), soft = asc('LS2 prototype'), dt = asc(dateStr);
+  const make = asc('Panasonic'), model = asc('DMC-LS2'), soft = asc('KC7 emulation - LS2 prototype'), dt = asc(dateStr);
   const isoV = Math.max(1, Math.min(65535, Math.round(iso || 80)));
   const mkO = 74, mdO = mkO + make.length, swO = mdO + model.length, dtO = swO + soft.length;
   let exifO = dtO + dt.length; if (exifO & 1) exifO++;
@@ -797,7 +797,7 @@ const LS2_PROFILE = {
   id: 'ls2',
   make: 'Panasonic',
   model: 'DMC-LS2',
-  software: 'LS2 prototype',
+  software: 'KC7 emulation - LS2 prototype',
   label: 'LS2',
   name: 'Panasonic Lumix DMC-LS2',
   mark: 'Lumix DMC-LS2',
