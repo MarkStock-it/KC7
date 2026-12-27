@@ -159,11 +159,40 @@ function colour() {
   const vMean = vividRatios.reduce((a, b) => a + b) / vividRatios.length;
   check('Vivid gains chroma over Standard (mean C ratio >= 1.12)', vMean >= 1.12, 'mean ' + vMean.toFixed(2) + ' (measured 1.31 on the mini chart)');
   const g86 = run([86, 86, 86]), g86v = run([86, 86, 86], { mode: 'vivid' });
-  check('Vivid adds contrast: neutral 3.5 (code 86) darkens by 12 codes or more', g86[1] - g86v[1] >= 12,
-    g86[1].toFixed(0) + ' -> ' + g86v[1].toFixed(0) + ' (measured L* 36 -> 25)');
+  check('Vivid neutral 3.5 (code 86) reaches measured L* 24 (+/-1.5)', Math.abs(lch(g86v)[0] - 24) <= 1.5,
+    'L* ' + lch(g86)[0].toFixed(1) + ' -> ' + lch(g86v)[0].toFixed(1) + ' (measured 34 -> 24)');
+  const g122 = run([122, 122, 121]), g122v = run([122, 122, 121], { mode: 'vivid' });
+  check('Vivid neutral 5 (code 122) reaches measured L* 48 (+/-1.5)', Math.abs(lch(g122v)[0] - 48) <= 1.5,
+    'L* ' + lch(g122)[0].toFixed(1) + ' -> ' + lch(g122v)[0].toFixed(1) + ' (measured 52 -> 48)');
+  const g48 = run([48, 48, 48]), g48v = run([48, 48, 48], { mode: 'vivid' });
+  check('Vivid black patch (code 48, standard L* 14) reaches measured L* 6 (+/-1.5)', Math.abs(lch(g48v)[0] - 6) <= 1.5,
+    'L* ' + lch(g48)[0].toFixed(1) + ' -> ' + lch(g48v)[0].toFixed(1) + ' (measured 14 -> 6)');
   const g242 = run([242, 242, 242]), g242v = run([242, 242, 242], { mode: 'vivid' });
+  check('Vivid white (code 242) reaches measured L* 93 (+/-1.5)', Math.abs(lch(g242v)[0] - 93) <= 1.5,
+    'L* ' + lch(g242)[0].toFixed(1) + ' -> ' + lch(g242v)[0].toFixed(1) + ' (measured 95 -> 93)');
   check('Vivid keeps white close (change 2-10 codes)', Math.abs(g242[1] - g242v[1]) >= 2 && Math.abs(g242[1] - g242v[1]) <= 10,
     g242[1].toFixed(1) + ' -> ' + g242v[1].toFixed(1));
+  // Vivid soft-toe curve (E57): measured anchors, no zero crossing, monotone
+  const YL = L => Math.pow((L + 16) / 116, 3);
+  const curveL = y => y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y;
+  const anchors = [[14, 6], [34, 24], [52, 48], [95, 93]];
+  check('Vivid curve hits the measured linear-light anchors',
+    anchors.every(([li, lo]) => Math.abs(curveL(CYBER.vividTone(YL(li))) - lo) <= 0.2) &&
+    CYBER.vividTone(0) === 0 && CYBER.vividTone(1) > 0.9,
+    anchors.map(([li]) => li + '->' + curveL(CYBER.vividTone(YL(li))).toFixed(1)).join(' ') + ' (targets 14->6 34->24 52->48 95->93)');
+  const deepG = [12, 22, 34, 48, 64].map(c => run([c, c, c], { mode: 'vivid' })[1]);
+  check('Vivid deep neutral shadows stay above zero and rise with input',
+    deepG.every(v => v > 0) && deepG.every((v, i) => i === 0 || v > deepG[i - 1]),
+    'codes 12,22,34,48,64 -> G ' + deepG.map(v => v.toFixed(0)).join(',') + ' (old curve gave 0,0,0,0,0)');
+  let vMono = true, prevG = -1;
+  for (let c = 0; c <= 255; c++) { const g = run([c, c, c], { mode: 'vivid' })[1]; if (g < prevG - 1e-6) vMono = false; prevG = g; }
+  check('Vivid neutral tone is monotone for codes 0-255', vMono);
+  const dr = run([54, 30, 30], { mode: 'vivid' }), drs = run([54, 30, 30]);
+  const bl = run([30, 30, 90], { mode: 'vivid' }), bls = run([30, 30, 90]);
+  check('Vivid dark colours keep shadow detail (no zero crush)',
+    dr.every(v => v > 0) && bl.every(v => v > 0),
+    'dark red ' + drs.map(v => v.toFixed(0)).join(',') + ' -> ' + dr.map(v => v.toFixed(0)).join(',') +
+    '; dark blue ' + bls.map(v => v.toFixed(0)).join(',') + ' -> ' + bl.map(v => v.toFixed(0)).join(',') + ' (old curve 0,0,0 and 0,0,84)');
   const src = run([150, 110, 90]);
   const bw = run([150, 110, 90], { mode: 'bw' }), sep = run([150, 110, 90], { mode: 'sepia' });
   check('B&W is exactly neutral', bw[0] === bw[1] && bw[1] === bw[2], bw.map(v => v.toFixed(1)).join(','));

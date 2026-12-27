@@ -157,6 +157,17 @@ check('CPU cores and WGSL shaders use the hue-preserving highlight clip',
   (gpuJs.match(/hue-preserving highlight clip/g) || []).length >= 2 &&
   /if \(hiClip > 1\)/.test(fs.readFileSync(path.join(ROOT, 'prototype/ls2-core.js'), 'utf8')) &&
   /if \(hiClip > 1\)/.test(fs.readFileSync(path.join(ROOT, 'prototype/cybershot-core.js'), 'utf8')));
+const cyberJs = fs.readFileSync(path.join(ROOT, 'prototype/cybershot-core.js'), 'utf8');
+const coreCurve = (cyberJs.match(/function cyberVividTone[\s\S]*?\n\}/) || [''])[0];
+const gpuCurve = (gpuJs.match(/fn vividTone[\s\S]*?\n\}/) || [''])[0];
+const curveNums = s => (s.match(/\d+\.\d+/g) || []).join(',');
+const paramsA = (gpuJs.match(/struct ParamsA \{[\s\S]*?\};/) || [''])[0];
+check('Cyber-shot Vivid tone curve is the same in CPU and WGSL (soft toe, no zero crossing)',
+  coreCurve.length > 0 && gpuCurve.length > 0 && curveNums(coreCurve) === curveNums(gpuCurve) &&
+  /if \(vivid !== 1\) \{\s*r = cyberVividTone\(r\)/.test(cyberJs) &&
+  /if \(P\.vivid != 1\.0\) \{\s*r = vividTone\(r\)/.test(gpuJs) &&
+  !/contrast: 1\.09|P\.pivot|\(r - pivot\)/.test(cyberJs + gpuJs) &&
+  paramsA.length > 0 && !/contrast|gain|pivot/.test(paramsA));
 check('LS2 and Cyber-shot cores export GPU tables (same measured arrays)',
   !!(LS2.gpuTables && LS2.gpuTables.TONE && LS2.gpuTables.HDCT && LS2.gpuTables.LIN && LS2.gpuTables.ENC && LS2.gpuTables.CF && LS2.gpuTables.HD) &&
   !!(CYBER.gpuTables && CYBER.gpuTables.TONE && CYBER.gpuTables.HDCT && CYBER.gpuTables.LIN && CYBER.gpuTables.ENC && CYBER.gpuTables.CF && CYBER.gpuTables.HD && CYBER.gpuTables.DL));

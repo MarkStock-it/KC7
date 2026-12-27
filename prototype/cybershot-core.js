@@ -224,9 +224,10 @@ function cyberNeutralBG(yc){
    Measured on the mini ColorChecker in the W80/H3 SLCOL still life
    (NATURAL / VIVID / BNW / SEPIA, same scene and exposure):
    - Vivid vs Normal: chroma x 1.27 (W80) / 1.35 (H3) = 1.31 mean, plus
-     an S-curve in linear light (contrast 1.09 around 0.68, gain 0.91:
-     black L* 14 -> 6, neutral 3.5 34 -> 24, neutral 5 53 -> 48, white
-     95 -> 93; W80 and H3 agree).
+     a monotone tone curve in linear light through the measured neutral
+     anchors (black L* 14 -> 6, neutral 3.5 34 -> 24, neutral 5 53 -> 48,
+     white 95 -> 93; W80 and H3 agree; E57). A smooth soft toe joins zero,
+     so deep shadows keep detail and do not clip to zero.
    - B&W: Rec.601 luma of the colour image (channel gap 0.00, luma miss
      0.3 code).
    - Sepia: that luma plus measured offsets R +21.3, G -7.5, B -21.6
@@ -234,8 +235,8 @@ function cyberNeutralBG(yc){
    The DSC-W80/H3 Color Mode menu has Normal, Vivid, Sepia and B&W only,
    so only these four measured modes are exposed. */
 const CYBER_MODES = {
-  standard: { id: 'standard', label: 'Standard', code: 'STD', kind: 'color', chroma: 1.0, contrast: 1.0, gain: 1.0, pivot: 0.68 },
-  vivid:    { id: 'vivid',    label: 'Vivid',    code: 'VIV', kind: 'color', chroma: 1.31, contrast: 1.09, gain: 0.91, pivot: 0.68 },
+  standard: { id: 'standard', label: 'Standard', code: 'STD', kind: 'color', chroma: 1.0 },
+  vivid:    { id: 'vivid',    label: 'Vivid',    code: 'VIV', kind: 'color', chroma: 1.31 },
   bw:       { id: 'bw',       label: 'B&W',      code: 'B&W', kind: 'effect', mono: 'bw' },
   sepia:    { id: 'sepia',    label: 'Sepia',    code: 'SEP', kind: 'effect', mono: 'sepia' }
 };
@@ -288,6 +289,21 @@ function cyberWC(yc){
   return 0.72 - 0.12 * Math.min(1, (yc - 204) / 51);
 }
 
+/* Vivid tone curve (E57): monotone cubic (PCHIP) in linear light through the
+   measured neutral anchors: L* 14 -> 6, 34 -> 24, 52 -> 48, 95 -> 93, plus
+   0 -> 0 and 1 -> 0.936 (top kept from the old gain/contrast fit). The smooth
+   soft toe has no zero crossing, so deep shadows keep detail. Each segment is
+   a cubic in t = x - x0. The WGSL shader in compact-gpu.js has the same
+   constants. */
+function cyberVividTone(x){
+  if (x <= 0.017298) return ((197.744472 * x - 3.420536) * x + 0.394370) * x;
+  if (x <= 0.080082) { const t = x - 0.017298; return ((14.674538 * t + 0.526003) * t + 0.453538) * t + 0.006822; }
+  if (x <= 0.201443) { const t = x - 0.080082; return ((-26.269233 * t + 6.095637) * t + 0.693124) * t + 0.041002; }
+  if (x <= 0.876183) { const t = x - 0.201443; return ((-0.075037 * t + 0.004335) * t + 1.011950) * t + 0.167945; }
+  if (x < 1.0) { const t = x - 0.876183; return ((3.582987 * t - 0.887267) * t + 0.915312) * t + 0.829670; }
+  return 0.936200;
+}
+
 function cyberProcess(img, opts){
   opts = opts || {};
   const isoV = CYBER_ISO[opts.iso] ? Number(opts.iso) : 100;
@@ -329,7 +345,7 @@ function cyberProcess(img, opts){
   const noiseOn = opts.noise !== false;
   const mono = mode.mono || null;
   const vivid = mode.chroma > 1 ? mode.chroma : 1;
-  const contrast = mode.contrast || 1, gain = mode.gain || 1, pivot = mode.pivot || 0.68;
+
 
   for (let y = 0, i = 0, p = 0; y < h; y++) {
     const ny = (y + 0.5 - h * 0.5) / (h * 0.5);
@@ -396,11 +412,11 @@ function cyberProcess(img, opts){
         kT = CYBER_TONE[idx];
       }
       r *= kT; g *= kT; b *= kT;
-      // Vivid linear-light contrast + gain
-      if (contrast !== 1 || gain !== 1) {
-        r = ((r - pivot) * contrast + pivot) * gain;
-        g = ((g - pivot) * contrast + pivot) * gain;
-        b = ((b - pivot) * contrast + pivot) * gain;
+      // Vivid soft-toe tone curve (E57): Vivid is the only mode with chroma > 1
+      if (vivid !== 1) {
+        r = cyberVividTone(r);
+        g = cyberVividTone(g);
+        b = cyberVividTone(b);
       }
       // hue-preserving highlight clip: above linear 1.0 scale all three
       // channels by the same factor instead of clipping them separately
@@ -853,6 +869,7 @@ root.CYBER = {
   modeList: CYBER_MODE_LIST,
   curveCode: cyberCurveCode,
   toneTable: CYBER_KODAK_Y,
+  vividTone: cyberVividTone,
   profile: CYBER_PROFILE,
   bpp: CYBER_BPP,
   gpuTables: { LIN: LIN, ENC: ENC, TONE: CYBER_TONE, CF: CYBER_CF, HD: CYBER_HD, DL: CYBER_DL, HDCT: HDCT }

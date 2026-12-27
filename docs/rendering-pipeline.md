@@ -281,8 +281,12 @@ and DSC-H3 files (research/cybershot-image-science.md, experiments/cyber_measure
    measured L* lift on blue, cyan, purple, magenta ranges. Vivid x1.31 chroma.
 4. Measured 20-step Kodak tone table (mean W80+H3, white step -> 255) applied
    as linear-luma gain; below the last step the shadow slope 0.668 carries to
-   zero. Vivid adds linear contrast 1.09 around 0.68 and gain 0.91.
-5. If any channel is above linear 1.0 after the tone gain (and Vivid contrast),
+   zero. Vivid adds a monotone cubic tone curve in linear light through the
+   measured neutral anchors (L* 14 -> 6, 34 -> 24, 52 -> 48, 95 -> 93; 1 ->
+   0.936) with a smooth soft toe and no zero crossing (E57). The earlier
+   linear contrast+gain line (1.09 around 0.68, gain 0.91) clipped linear
+   values below 0.056 to zero and was removed.
+5. If any channel is above linear 1.0 after the tone gain (and Vivid curve),
    all three channels scale by 1/max (hue-preserving highlight clip, E56). Then
    sRGB encode; near-neutral shadow tint sets measured B/G by code (1.009 at
    white, 1.031/1.037/1.056/1.105 for neutrals 8-3.5). B&W = Rec.601 luma;

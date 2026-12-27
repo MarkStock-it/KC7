@@ -85,8 +85,10 @@ at the end.
 - OBSERVATION: the W80/H3 Color Mode menu has Normal, Vivid, Sepia, B&W.
   Vivid vs Natural: chroma x1.27 (W80) and x1.35 (H3), mean 1.31, sd
   0.15-0.16, plus contrast in linear light (black L* 14 -> 6, neutral 3.5
-  34 -> 24, neutral 5 52 -> 48, white 95 -> 93; fitted contrast 1.09
-  around 0.68 and gain 0.91).
+  34 -> 24, neutral 5 52 -> 48, white 95 -> 93). An early linear fit
+  (contrast 1.09 around 0.68, gain 0.91) clipped linear values below 0.056
+  to zero; E57 replaced it with a monotone soft-toe cubic through these
+  anchors.
 - OBSERVATION: B&W is exactly Rec.601 luma of the Natural image (channel
   gap 0.00, mean luma miss 0.4 code W80 / 0.2 H3). Sepia is that luma plus
   R +22.0 / G -6.5 / B -20.6 (W80) and R +20.3 / G -8.5 / B -22.5 (H3).
@@ -137,8 +139,10 @@ at the end.
    hue 50 handled by L* (dark vs light), muted-blue reduction, measured
    L* lift for blue/cyan/magenta ranges; Vivid multiplies chroma x1.31.
 4. Measured tone curve on linear luma (k = output linear / input linear,
-   table of 4097 steps). Vivid adds linear contrast 1.09 around 0.68 with
-   gain 0.91.
+   table of 4097 steps). Vivid adds a monotone cubic tone curve (PCHIP) in
+   linear light through the measured neutral anchors (L* 14 -> 6, 34 -> 24,
+   52 -> 48, 95 -> 93; 1 -> 0.936) with a smooth soft toe and no zero
+   crossing (E57).
 5. Encode to sRGB codes; near-neutral pixels get the measured B/G ratio
    for their code (shadow tint). B&W = Rec.601 luma; Sepia = luma + R 21.3,
    G -7.5, B -21.6.

@@ -314,7 +314,7 @@ fn mainCapture(@builtin(global_invocation_id) gid: vec3<u32>) {
    Mirrors cyberProcess up to the B&W / Sepia step: WB gains (R 1.001,
    B 1.009), base and corner blur on linear RGB, Lab LCh colour bands
    with muted-blue, skin and L* lift terms, Vivid chroma, Kodak tone
-   curve on linear luma, Vivid linear contrast + gain, sRGB encode, cool
+   curve on linear luma, Vivid soft-toe tone curve, sRGB encode, cool
    near-neutral shadow tint, B&W / Sepia. Writes float R, G, B codes to
    the mid storage buffer for stage B. */
 const CYBER_A_WGSL = `
@@ -328,8 +328,8 @@ const DL_O: i32 = 9892;
 struct ParamsA {
   w: f32, h: f32,
   sigmaC: f32, sigmaE: f32,
-  vivid: f32, contrast: f32,
-  gain: f32, pivot: f32,
+  vivid: f32, padA: f32,
+  padB: f32, padC: f32,
   mono: f32,
   pad0: f32, pad1: f32, pad2: f32, pad3: f32, pad4: f32, pad5: f32,
   pad6: f32, pad7: f32, pad8: f32, pad9: f32, pad10: f32, pad11: f32,
@@ -342,6 +342,17 @@ struct ParamsA {
 @group(0) @binding(3) var<storage, read_write> mid: array<f32>;
 
 ${MATH_WGSL}
+
+// Vivid tone curve (E57): monotone cubic through linear-light neutral anchors
+// L* 0->0, 14->6, 34->24, 52->48, 95->93; top kept from the old fit.
+fn vividTone(x: f32) -> f32 {
+  if (x <= 0.017298) { return ((197.744472 * x - 3.420536) * x + 0.394370) * x; }
+  if (x <= 0.080082) { let t = x - 0.017298; return ((14.674538 * t + 0.526003) * t + 0.453538) * t + 0.006822; }
+  if (x <= 0.201443) { let t = x - 0.080082; return ((-26.269233 * t + 6.095637) * t + 0.693124) * t + 0.041002; }
+  if (x <= 0.876183) { let t = x - 0.201443; return ((-0.075037 * t + 0.004335) * t + 1.011950) * t + 0.167945; }
+  if (x < 1.0) { let t = x - 0.876183; return ((3.582987 * t - 0.887267) * t + 0.915312) * t + 0.829670; }
+  return 0.936200;
+}
 
 fn linOf(b: f32) -> f32 { return tab[LIN_O + i32(floor(b + 0.5))]; }
 fn srcLinWb(px: i32, py: i32) -> vec3<f32> {
@@ -484,11 +495,11 @@ fn mainA(@builtin(global_invocation_id) gid: vec3<u32>) {
     kT = tab[TONE_O + idx];
   }
   r = r * kT; g = g * kT; b = b * kT;
-  // --- Vivid linear-light contrast + gain
-  if (P.contrast != 1.0 || P.gain != 1.0) {
-    r = ((r - P.pivot) * P.contrast + P.pivot) * P.gain;
-    g = ((g - P.pivot) * P.contrast + P.pivot) * P.gain;
-    b = ((b - P.pivot) * P.contrast + P.pivot) * P.gain;
+  // --- Vivid soft-toe tone curve (E57); Vivid is the only mode with vivid > 1
+  if (P.vivid != 1.0) {
+    r = vividTone(r);
+    g = vividTone(g);
+    b = vividTone(b);
   }
   // --- hue-preserving highlight clip: scale all channels together above 1.0
   let hiClip = max(r, max(g, b));
@@ -1084,7 +1095,7 @@ function fillCyberA(p, w, h, opts, seed){
   const mono = mode.mono === 'bw' ? 1 : (mode.mono === 'sepia' ? 2 : 0);
   p[0] = w; p[1] = h; p[2] = sC; p[3] = sE;
   p[4] = mode.chroma > 1 ? mode.chroma : 1;
-  p[5] = mode.contrast || 1; p[6] = mode.gain || 1; p[7] = mode.pivot || 0.68; p[8] = mono;
+  p[5] = 0; p[6] = 0; p[7] = 0; p[8] = mono;
   for (let i = 9; i < 24; i++) p[i] = 0;
 }
 function fillCyberB(p, w, h, opts, seed){

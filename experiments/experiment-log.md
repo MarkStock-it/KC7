@@ -2026,3 +2026,48 @@ in E51.
   connected). Cyber-shot Vivid curve not changed: waiting for approval.
   Preview pipeline (known issue 5 / Phase 3) is not changed: preview still
   runs the CPU core plus JPEG encode and decode on the main thread.
+
+
+## 2026-12-27 E57: Cyber-shot Vivid tone curve — soft toe, no zero crush
+
+- **FACT (old behaviour)**: Vivid applied a per-channel linear contrast line
+  in linear light: `((x - 0.68) * 1.09 + 0.68) * 0.91 = 0.9919 x - 0.05569`.
+  It crossed zero at linear 0.05615 (about code 67), so every lower channel
+  became 0. Neutral code 34 went to 0; dark red [54,30,30] went to [0,0,0].
+- **FACT (new curve, E57)**: Vivid applies a monotone cubic (PCHIP) tone
+  curve per linear RGB channel. Anchors: (0,0), L* 14 -> 6, 34 -> 24,
+  52 -> 48, 95 -> 93, and 1 -> 0.9362 (top kept from the old fit). The
+  first segment is a smooth soft toe; the curve is monotone (minimum slope
+  0.37) and has no zero crossing. The CPU core (`cyberVividTone`) and the
+  WGSL shader (`vividTone`) use the same constants; the `contrast/gain/pivot`
+  uniforms were removed from `ParamsA`. Vivid chroma x1.31 is unchanged and
+  applies before the curve.
+- **OBSERVATION** (noise off, ISO 100): Vivid neutral G output, old -> new
+  (standard in brackets): code 12: 0 -> 3 (8); code 22: 0 -> 6 (16); code 34:
+  0 -> 11 (23); code 48: 0 -> 19 (35); code 64: 0 -> 31 (51). Monotone for
+  codes 0-255.
+- **OBSERVATION** (Vivid neutral anchors, model standard L* -> Vivid L*;
+  measured target): code 48 (13.8) -> 5.9 (target 6; old 0); code 86 (33.6)
+  -> 23.5 (target 24; old 16.2); code 122 (52.9) -> 49.0 (target 48; old
+  46.0); code 242 (96.2) -> 94.1 (target 93; old 93.6 — the standard model
+  itself sits about 1 L* above the reference at white).
+- **OBSERVATION** (Vivid dark colours, standard -> Vivid; old Vivid):
+  [54,30,30] [42,19,17] -> [28,6,6] (old [0,0,0]); [30,30,90] [29,33,90] ->
+  [3,16,92] (old [0,0,84]); [120,100,80] [120,100,77] -> [114,81,47] (old
+  [107,74,12]); dark skin [115,82,68] [123,78,61] -> [122,51,33] (old
+  [115,30,0]).
+- **OBSERVATION** (desktop Chromium, WebGPU adapter apple metal-3, noise
+  off): GPU capture vs CPU process, Vivid: 11 flat patches (neutral codes
+  12, 22, 34, 48, 86, 122, 242; dark red; dark blue; skin; warm) all match
+  exactly (max diff 0). 512x384 busy image: max diff 1 (28 pixels differ by
+  1, no pixel differs by 2 or more). No page errors.
+- **OBSERVATION** (checks on this computer): `cybershot_core_check.js`
+  64/64 (new Vivid anchor, curve, deep-shadow and monotone checks; mean
+  chroma ratio 1.28, measured 1.31), `camera_profiles_check.js` 50/50 (new
+  static check: the same curve constants in CPU and WGSL, no old contrast
+  fields).
+- **UNRESOLVED LIMITATION**: very saturated dark red [90,30,30] still gives
+  [60,0,1] (old [48,0,0]): the existing Vivid x1.31 chroma gamut fit sets G
+  to 0.00002 before the tone curve, so G stays at code 0. This comes from
+  the chroma stage, not the tone curve; not changed without approval.
+  Not tested on a real iPhone (no phone connected).
