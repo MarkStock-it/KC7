@@ -272,3 +272,13 @@ targets at ISO 80.
   decoded JPEG. Chromium fake-camera captures: Fine qset 8 (400/615), 4.03 bpp,
   block ratio 1.029; Standard JPEG qset 20 (1896/2994), 1.72 bpp, ratio 1.180.
   OPEN LIMIT: preview block scale (720-px frame) is larger than in the saved file.
+- FACT (E58, replaces the E49 preview path): LS2 live preview uses the shared
+  WebGPU `KC7GPUPreview` path (video crop -> resample -> LS2 process shader ->
+  optional JPEG artifact shader -> canvas; no `getImageData` on GPU frames).
+  The artifact shader quantises one 16x8 4:2:2 MCU with the coarsest measured
+  LS2 Q set (preview approximation; all orientations 4:2:2 horizontal,
+  preview-size block scale; saved files unchanged). Chromium fake-stream:
+  23 fps GPU preview, artifact on/off mean abs diff 1.53, 8-px block ratios
+  higher with the shader on (h 1.414 vs 1.297, v 1.108 vs 0.783, F30 stream).
+  CPU core + JPEG fallback stays without WebGPU. Phone not tested. OPEN LIMIT:
+  artifact look and GPU preview fps on the real phone are unknown.

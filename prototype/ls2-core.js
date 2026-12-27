@@ -566,7 +566,9 @@ function ls2BuildExif(dateStr, iso) {
 function ls2EncodeJPEG(img, opts) {
   opts = opts || {};
   const w = img.width, h = img.height, src = img.data;
-  if (!w || !h || !src || src.length < w * h * 4) throw new Error('ls2 encodeJPEG: bad image');
+  const hasDct = !!(opts.dct && opts.dct.Yc);
+  // with opts.dct the pixels are not read (worker path: dimensions only)
+  if (!w || !h || (!hasDct && (!src || src.length < w * h * 4))) throw new Error('ls2 encodeJPEG: bad image');
   const portrait = h > w;
   const mode = portrait ? '422v' : '422h';   // LS2 writes 4:2:2 in both orientations
   const land = !portrait;

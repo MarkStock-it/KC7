@@ -2071,3 +2071,82 @@ in E51.
   to 0.00002 before the tone curve, so G stays at code 0. This comes from
   the chroma stage, not the tone curve; not changed without approval.
   Not tested on a real iPhone (no phone connected).
+
+## 2026-12-27 E58: Phase 3 — WebGPU live preview, optional JPEG artifact shader, worker Huffman encode, CPU/GPU tolerance test
+
+- **FACT (preview path)**: all three engines share `KC7GPUPreview.createPreview`
+  in `prototype/compact-gpu.js`. Each GPU preview frame: video crop via
+  `copyExternalImageToTexture` -> box-average resample compute pass to the
+  preview size -> camera process shader (`mainPreview` / `mainPreviewB`, same
+  measured tables as capture) -> optional JPEG artifact shader -> WebGPU
+  canvas `#gpuView` (`rgba8unorm`). No 2D canvas and no `getImageData` on GPU
+  frames. CPU fallback (no `navigator.gpu` or device not ready): E49 CPU core
+  + camera JPEG on the 2D `#view` canvas.
+- **FACT (artifact shader)**: optional toggle in Info sheet "Live preview"
+  (`#pvFxToggle`, default on, `localStorage 'f30pvfx'`, `?jpegfx=0/1`). One
+  128-thread workgroup = one 16x8 4:2:2 MCU (two 8x8 luma blocks + Cb + Cr):
+  8x8 FDCT with the core `HDCT`, quantise with the camera's coarsest measured
+  Q set (`previewQTable`, zigzag -> natural), IDCT, back to RGB. Preview
+  approximation: all orientations 4:2:2 horizontal, preview-size block scale.
+  Saved files do not use it.
+- **FACT (worker)**: `prototype/encode-worker.js` (classic worker, added to
+  the service-worker shell, cache `f30-camera-v26`) runs the core `encodeJPEG`
+  from transferred DCT arrays. LS2/Cyber cores load with `importScripts`; the
+  F30 core source is sent once by the page (`f30CoreSource`) and compiled in
+  the worker. `runDct` copies the mapped staging range to a plain
+  `Float32Array` so the buffers transfer. Cores' `encodeJPEG` accepts
+  `{width, height}` with `opts.dct`. No Worker, worker error or timeout ->
+  main-thread `encodeJPEG` (`encodePath: 'main'`; DCT arrays are detached, so
+  the core pixel FDCT runs). Debug: `lastCapture.settings.encodePath`;
+  `livePerf.preview` / `variables.preview` (`webgpu+jpegfx`, `webgpu`,
+  `cpu+jpeg`); `variables.previewArtifacts`; `variables.worker {supported,
+  ready, failed, lastPath, lastMs, error}`.
+- **FACT (bug fixed during E58)**: the shared `#gpuView` canvas context can be
+  configured for only one GPU device at a time, and each camera engine has its
+  own device. Returning the preview to a camera that had already been warmed
+  (F30 after LS2/Cyber) left the canvas configured for the previous camera's
+  device: `gpuView.toDataURL` gave a 13 KB blank PNG while `livePerf` still
+  reported `webgpu+jpegfx` at 20 fps. `warmGpu(cam)` now calls
+  `attachPreviewCanvas(gpuView)` on every camera start/switch (engine init is
+  cached). After the fix, F30 after the switch round-trip has normal content
+  (mean RGB 171.9/139.0/110.5, std 59.4).
+- **OBSERVATION (`tools/gpu_parity_check.js`, Chromium 161 headless, adapter
+  apple metal-3, noise off, 15 cases: F30/LS2/Cyber landscape, portrait, modes,
+  ISO, strength + 720x540 preview size)**: decoded CPU vs GPU mean abs diff
+  0-0.000109 (limit 0.001), max diff 0-2 codes (limit 1-2), same quantisation
+  set in all 15 cases, JPEG bytes 0-183 apart, SOI/EOI present. 15 passed,
+  0 failed, no page errors.
+- **OBSERVATION (`tools/preview_worker_check.js`, Chromium 161 headless, fake
+  1280x960 30 fps stream, viewport 844x390)**: 24/24 checks. WebGPU preview:
+  F30 24 fps (`renderMs` 0.7), LS2 23 fps, Cyber-shot 25 fps; 0 `getImageData`
+  calls on `#view`/`#gpuView` during 0.8-1.0 s GPU preview windows. Captures:
+  `encodePath worker` for all three, EXIF Make FUJIFILM/Panasonic/SONY,
+  worker encode about 103 ms (F30 process+encode 104 ms, total 127-132 ms).
+  Artifact on/off (F30, static stream): mean abs diff 1.53 vs on/on noise-only
+  0.93; 8-px block step ratio horizontal 1.414/1.414 on vs 1.297 off; vertical
+  1.108/1.094 on vs 0.783 off. Fallbacks: `Worker = undefined` ->
+  `encodePath main`, valid JPEG; `encode-worker.js` aborted -> worker
+  `failed true`, `encodePath main`, valid JPEG (138784 B, qset 5); `navigator.
+  gpu` undefined -> `renderer cpu`, `preview cpu+jpeg`, 6 fps, capture still
+  `encodePath worker`, valid JPEG. No page errors in any flow.
+- **OBSERVATION (desktop preview before/after)**: E49 CPU + JPEG preview was
+  4-7 fps in Chromium 1260 (viewport 900x1100); E58 GPU preview is 20-25 fps
+  in Chromium 161 (viewport 844x390) on the same kind of fake stream. Chromium
+  version and viewport differ, so this is a rough comparison, not a
+  controlled benchmark. Phone not measured.
+- **FACT (checks on this computer)**: `camera_profiles_check.js` 58/58 (8 new
+  static checks: worker cached, `hasDct` relaxation in all cores, GPU preview
+  wiring, no `getImageData` in the F30 preview function or GPU loop block,
+  artifact shader/toggle, worker + fallback, debug fields, canvas re-attach on
+  switch); `f30_core_check.js all` 15/15; `ls2_core_check.js` 42/42;
+  `cybershot_core_check.js` 64/64; `f30_jpeg_check.js sums` 20/20;
+  `ls2_jpeg_check.js sums` 20/20; `golden_image_check.js` 12/12;
+  `f30_jpeg_verify.py basic` PASS; `ls2_jpeg_verify.py basic` PASS;
+  `check_cyber_exif.py` PASS; `node --check` on all JS and the extracted page
+  script OK.
+- **UNRESOLVED LIMITATION**: never run on a real iPhone (no phone connected).
+  WebGPU preview frame rate, artifact-toggle look, worker encode time and
+  worker behaviour on iOS Safari 27.2 are unverified. GPU preview is proven
+  only in headless desktop Chromium. Canvas format stays `rgba8unorm`
+  (Chromium warns about the extra copy). No preview deploy was done for E58:
+  the preview host still serves E55 with cache `f30-camera-v25`.

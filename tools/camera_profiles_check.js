@@ -180,6 +180,40 @@ check('GPU engines cover LS2 and Cyber-shot (process + FDCT + fallback)',
   /stages: 1/.test(gpuJs) && /stages: 2/.test(gpuJs) && /fn mainDct/.test(gpuJs) &&
   /opts\.dct && opts\.dct\.Yc/.test(html));
 const ui = html.slice(f30end);
+const workerJs = fs.readFileSync(path.join(ROOT, 'prototype/encode-worker.js'), 'utf8');
+check('encoders accept dimensions-only images with opts.dct (worker path)',
+  /const hasDct = !!\(opts\.dct && opts\.dct\.Yc\)/.test(html) &&
+  /const hasDct = !!\(opts\.dct && opts\.dct\.Yc\)/.test(fs.readFileSync(path.join(ROOT, 'prototype/ls2-core.js'), 'utf8')) &&
+  /const hasDct = !!\(opts\.dct && opts\.dct\.Yc\)/.test(cyberJs));
+check('GPU preview: video crop -> texture -> resample -> process -> canvas, no getImageData',
+  /copyExternalImageToTexture\(\{ source: videoEl, origin: \{ x: sx, y: sy \} \}/.test(gpuJs) &&
+  /fn mainResample/.test(gpuJs) && /fn mainPreview\(/.test(gpuJs) && /fn mainPreviewB\(/.test(gpuJs) &&
+  /g\.preview\(video, \{/.test(ui) && /'webgpu\+jpegfx'/.test(ui) &&
+  /attachPreviewCanvas: attachPreviewCanvas/.test(gpuJs) && /window\.KC7GPUPreview\.createPreview/.test(html));
+const f30PvBlock = (html.match(/function preview\(videoEl, opts\)\{[\s\S]*?\n  \}\n  async function runProcess/) || [''])[0];
+const loopGpuBlock = (ui.match(/if \(gpuTry\) \{[\s\S]*?const tC = performance\.now\(\);/) || [''])[0];
+check('no getImageData in the GPU preview shader path or the GPU preview loop block',
+  f30PvBlock.length > 0 && !/getImageData/.test(f30PvBlock) &&
+  loopGpuBlock.length > 0 && !/getImageData/.test(loopGpuBlock));
+check('optional JPEG artifact shader (8x8 DCT, core Q set, IDCT) and preview toggle',
+  /function fxWgsl\(hdctO\)/.test(gpuJs) && /fn mainFx/.test(gpuJs) && /const ZIGZAG_PV/.test(gpuJs) &&
+  /function previewQTable\(Q\)/.test(gpuJs) && /qTable: root\.KC7GPUPreview\.previewQTable\(opt\.core\.Q\)/.test(gpuJs) &&
+  /qTable: window\.KC7GPUPreview\.previewQTable\(F30_Q\)/.test(html) &&
+  /artifacts: pvFxOn/.test(ui) && /pvFxToggle/.test(html) && /let pvFxOn = true/.test(ui));
+check('capture Huffman encode runs in a worker with main-thread fallback',
+  /importScripts\('\.\/ls2-core\.js', '\.\/cybershot-core\.js'\)/.test(workerJs) &&
+  /new Function\('window'/.test(workerJs) && /self\.onmessage/.test(workerJs) &&
+  /new Worker\('\.\/encode-worker\.js'\)/.test(ui) && /function f30CoreSource\(\)/.test(ui) &&
+  /encodePathUsed = encLastPath/.test(ui) && /encodePath: encodePathUsed/.test(ui) &&
+  /dctOkMain \? Object\.assign\(\{\}, encOpts, \{ dct: dct \}\) : encOpts/.test(ui));
+check('debug state reports preview mode, artifact toggle and worker path',
+  /preview: \(livePerf && livePerf\.preview\) \|\| 'cpu\+jpeg'/.test(ui) && /previewArtifacts: pvFxOn/.test(ui) &&
+  /worker: \{ supported: typeof Worker/.test(ui));
+check('service worker caches encode-worker.js (cache v26)',
+  /encode-worker\.js/.test(sw) && /CACHE = 'f30-camera-v26'/.test(sw));
+check('preview canvas follows camera switch and camera switch warms the GPU',
+  /function warmGpu\(cam\)\{[\s\S]*?g\.init\(\)\.then/.test(ui) &&
+  /if \(running\) warmGpu\(activeCam\(\)\);/.test(ui));
 check('shared UI uses active camera core, not hardcoded F30.process', !/F30\.process\(/.test(ui) && /cam\.core\.process\(/.test(ui));
 check('shared UI uses active camera encoder', /cam\.core\.encodeJPEG\(/.test(ui));
 check('preview JPEG path uses the active camera process and encode options (ISO, look, mode, quality)',

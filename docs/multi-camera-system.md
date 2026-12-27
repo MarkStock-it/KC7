@@ -171,8 +171,10 @@ old cached core until the new service worker reloads the page.
   and Cyber-shot capture ran on the CPU core (LS2 1.7–2.4 s, Cyber-shot
   1.7–6.2 s per shot) and live preview drops to 3–11 fps there. E55 adds
   WebGPU capture paths for LS2 and Cyber-shot (`compact-gpu.js`); checked in
-  Chromium only, not yet on the phone. Live preview stays on the CPU core +
-  JPEG path for all cameras.
+  Chromium only, not yet on the phone. E58 moves live preview to WebGPU for
+  all cameras (shared `KC7GPUPreview`, optional JPEG artifact shader) and
+  capture Huffman encode to `encode-worker.js` (main-thread fallback); still
+  checked in desktop Chromium only, never on the phone.
 - WebGPU was present and worked on the test phone (iOS 18.7 / Safari 27.2,
   E54), although caniuse lists iOS 18.x as off by default.
 - Hosted preview is published for testing only. E52/E53 add an opt-in debug

@@ -771,3 +771,14 @@ row; dD = spacing to the previous step.
   decoded JPEG. Chromium fake-camera capture: qset 20 (446/668), 3.70 bpp,
   block ratio 1.057. OPEN LIMIT: block scale in the 720-px preview is larger
   than in the saved file; preview FPS fell (CPU + JPEG, WebGPU kept for capture).
+- FACT (E58, replaces the E49 preview path): live preview is WebGPU again:
+  video crop -> texture -> resample pass -> F30 process shader -> optional
+  JPEG artifact shader -> canvas, no `getImageData` on GPU frames. The
+  artifact shader (default on; Info sheet toggle) applies an 8x8 FDCT /
+  coarsest measured F30 Q set / IDCT per 16x8 4:2:2 MCU. Preview
+  approximation: all orientations 4:2:2 horizontal, preview-size block scale;
+  saved files are unchanged. Chromium fake-stream: 24 fps, render 0.7 ms;
+  artifact on/off mean abs diff 1.53, horizontal block step ratio 1.414 vs
+  1.297 off, vertical 1.11 vs 0.78. No WebGPU: CPU core + JPEG fallback (6 fps
+  on the same desktop run). Phone not tested. OPEN LIMIT: artifact look and
+  GPU preview fps on the real phone are unknown.

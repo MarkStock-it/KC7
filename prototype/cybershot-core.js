@@ -649,7 +649,9 @@ function cyberBuildExif(dateStr, iso) {
 function cyberEncodeJPEG(img, opts) {
   opts = opts || {};
   const w = img.width, h = img.height, src = img.data;
-  if (!w || !h || !src || src.length < w * h * 4) throw new Error('cyber encodeJPEG: bad image');
+  const hasDct = !!(opts.dct && opts.dct.Yc);
+  // with opts.dct the pixels are not read (worker path: dimensions only)
+  if (!w || !h || (!hasDct && (!src || src.length < w * h * 4))) throw new Error('cyber encodeJPEG: bad image');
   const mcuW = 16, mcuH = 8;
   const mcusX = Math.ceil(w / mcuW), mcusY = Math.ceil(h / mcuH);
   const pw = mcusX * mcuW, ph = mcusY * mcuH, cw = mcusX * 8, ch = mcusY * 8;

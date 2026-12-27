@@ -3,12 +3,13 @@
  * this shell is cached the page needs no network at all. */
 'use strict';
 
-const CACHE = 'f30-camera-v25';
+const CACHE = 'f30-camera-v26';
 const SHELL = [
   './f30-camera.html',
   './ls2-core.js',
   './cybershot-core.js',
   './compact-gpu.js',
+  './encode-worker.js',
   './assets/camera-body/metal-top-plate.jpg',
   './assets/camera-body/leatherette.jpg',
   './assets/camera-body/rubber-grain.jpg',

@@ -189,3 +189,8 @@ at the end.
   exact BIONZ noise-reduction algorithm are not modelled.
 - No paired Cyber-shot/iPhone photo exists; the input is the phone's
   processed sRGB frame, not RAW.
+- E58 live preview, JPEG artifact shader and capture worker encode were
+  checked in desktop Chromium only (fake stream 25 fps GPU preview, worker
+  encode with correct SONY EXIF); not run on a real iPhone (no phone
+  connected), so profile fps, artifact look and worker time on iOS Safari
+  are unknown.

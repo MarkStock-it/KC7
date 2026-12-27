@@ -1327,7 +1327,7 @@
       <dt>OBSERVATION</dt><dd><b>Shadow tint.</b> Measured F30 dark neutrals have a neutral red axis (R/G 1.00–1.02) and a blue lift (B/G 1.14–1.21 at code 18–29, 1.10–1.14 at 34–46, about 1.05 at 63, 1.00–1.02 above 80; Kodak strip and both charts). Near-neutral pixels below code 100 get these measured ratios set directly, so a warm cast in shadows is corrected as the camera's white balance would; the effect fades out on coloured pixels, which keep their hue.</dd>
       <dt>OBSERVATION</dt><dd><b>Framing.</b> The F30 lens is 8 mm on a 1/1.7" sensor: 36 mm equivalent in a 4:3 frame. The iPhone main camera is 24 mm equivalent. The prototype uses the centre 2/3 of a 4:3 frame for preview, camera capture and picked photos, so the field of view and shape match the F30 wide end. The phone's orientation is kept: a portrait frame gives a 3:4 portrait file saved as 4:2:0, as the F30 writes in portrait; a landscape frame gives 4:3 saved as 4:2:2. Long side up to 2048 px.</dd>
       <dt>OBSERVATION</dt><dd><b>ISO noise and detail.</b> Luma and chroma noise are added from the F30 mini-chart neutral patches. The shadow part is full below code 85 and fades with code; it rises from ISO 100 to ISO 3200 (dark-patch sigma 1.2 to 4.5 luma, 1.1 to 2.6 chroma). A flat floor stays at every tone and ISO (about 1.05 luma, 0.95 chroma), as the F30 bright patches still read sigmaY 1.0–1.5 and sigmaC 0.7–2.4. ISO 1600 and 3200 also blur the image a little, to model the detail loss on the bottle label (−29 % at ISO 3200); the blur follows the image size. Chroma noise is drawn as soft 4 px blobs (1 px in the preview), so it survives the F30 JPEG and matches the measured saved-file noise; white pixel chroma noise was almost removed by the encoder.</dd>
-      <dt>OBSERVATION</dt><dd><b>JPEG file.</b> All 25 F30 files are baseline JPEG with the standard JPEG Huffman tables, a restart marker every 4 blocks (20 of 25 files), 4:2:2 when landscape and 4:2:0 when portrait. The camera picks the quantisation tables per photo from a small library: 20 different luma and chroma sets over 25 files. All six-megapixel Fine files land at 2.83–3.25 MB (3.7–4.3 bits per pixel), so the camera trades quality for a fixed file size. The prototype writes its own JPEG with these measured tables, the standard Huffman tables and the same restart interval. It keeps the finest measured set whose file stays within 4.2 bits per pixel: simple scenes get fine tables, busy scenes coarser ones. The playback view shows the set used and its table sum (Q sum, luma/chroma). The file also carries an sRGB ICC profile, so viewers show the sRGB pixels as sRGB, not as Display P3. It carries basic EXIF: the date, the ISO setting and the camera name (Make FUJIFILM, Model FinePix F30), with Software "KC7 emulation - F30 prototype" to show the file comes from an emulation, not from an original camera. No exposure fields are written, because the exposure is the phone's, not the F30's. The Info sheet reads the header and EXIF back from the saved bytes and shows them as short text, so the saved file can be checked from a phone that cannot attach a JPEG to the chat. Photos taken in one session stay in the playback view: swipe up or down through them, tap a photo to compare with the original input, and press Save to open the phone share sheet (or Download for the file). The live viewfinder runs every preview frame through the same JPEG encoder at the preview size (long side up to 720 px), decodes the JPEG and shows that, so the preview carries real 8x8 block, ringing and chroma artifacts; at preview size the 8 px blocks are about 3 times larger relative to the frame than in the 2048 px saved file.</dd>
+      <dt>OBSERVATION</dt><dd><b>JPEG file.</b> All 25 F30 files are baseline JPEG with the standard JPEG Huffman tables, a restart marker every 4 blocks (20 of 25 files), 4:2:2 when landscape and 4:2:0 when portrait. The camera picks the quantisation tables per photo from a small library: 20 different luma and chroma sets over 25 files. All six-megapixel Fine files land at 2.83–3.25 MB (3.7–4.3 bits per pixel), so the camera trades quality for a fixed file size. The prototype writes its own JPEG with these measured tables, the standard Huffman tables and the same restart interval. It keeps the finest measured set whose file stays within 4.2 bits per pixel: simple scenes get fine tables, busy scenes coarser ones. The playback view shows the set used and its table sum (Q sum, luma/chroma). The file also carries an sRGB ICC profile, so viewers show the sRGB pixels as sRGB, not as Display P3. It carries basic EXIF: the date, the ISO setting and the camera name (Make FUJIFILM, Model FinePix F30), with Software "KC7 emulation - F30 prototype" to show the file comes from an emulation, not from an original camera. No exposure fields are written, because the exposure is the phone's, not the F30's. The Info sheet reads the header and EXIF back from the saved bytes and shows them as short text, so the saved file can be checked from a phone that cannot attach a JPEG to the chat. Photos taken in one session stay in the playback view: swipe up or down through them, tap a photo to compare with the original input, and press Save to open the phone share sheet (or Download for the file). The live viewfinder renders on the WebGPU preview path (video crop to texture, camera process shader, optional JPEG artifact shader to the canvas; long side up to 720 px) with no per-frame pixel readback. The optional artifact shader (toggle in this sheet, on by default) quantises 8x8 blocks with the camera's coarsest measured set and 4:2:2 chroma, so the preview carries JPEG-like block and chroma artifacts; at preview size the 8 px blocks are about 3 times larger relative to the frame than in the 2048 px saved file. Without WebGPU the preview falls back to the CPU core and the camera's own JPEG encoder at preview size, decoded and drawn on the view.</dd>
       <dt>HYPOTHESIS</dt><dd>The blur radius and the exact noise shape are approximations of what was measured, not the F30 algorithm. The size rule for the table choice is an approximation of the camera's own choice.</dd>
       <dt>OPEN LIMIT</dt><dd>The input is the phone's normal sRGB frame, not RAW. The table choice rule is approximate: the reference files fall within one or two sets of it. How the F30 averages colour when it subsamples and its exact rounding in the image transform are not known. Sharpening is not modelled, and the lens falloff and corner softness are not modelled. Blue and purplish-blue patches still gain less chroma than the charts show, cyan hue turns less, and the yellow-green and green hue turns are not modelled (the foliage patch pulls the other way). Bright chroma noise at ISO 1600 stays below the one measured value. The F30 has no RAW mode, so its sharpening and JPEG encoding cannot be fully separated.</dd>
     </dl>
@@ -1337,7 +1337,7 @@
       <dt>OBSERVATION</dt><dd><b>Colour.</b> Lab hue bands measured on two LS2 ColorChecker charts: reds gain about 20 % chroma and turn +4°; moderate red turns −8°; orange +13 %/+3°; orange-yellow +5 %/+4°; yellow +2.7°; yellow green +6 %/−5.4°; green −3.7°; foliage +35 %/−8.8°; cyan +16 %/+18°; bluish green −10 %/+15°; blues (271–298°) gain about 30 % chroma; purple +33 %/−3°; magenta +23 %/−7.5°. Greys do not move. The core check reports a mean miss of about 2.7 chroma and 0.8 hue degrees; blues fall short where sRGB cannot hold the measured chroma.</dd>
       <dt>OBSERVATION</dt><dd><b>Picture modes.</b> The original camera has two menus: Picture Adjustment (Natural, Standard, Vivid) and Colour Effect (Cool, Warm, B&W, Sepia). The mode key exposes the seven measured renderings. Natural = Standard with chroma ×0.884 and linear lift 0.953 (L* −1.3); Vivid = chroma ×1.173; Cool = linear-light channel gains R 0.730, G 0.951, B 1.340; Warm = R 1.161, G 0.946, B 0.645; B&W = Rec.601 luma of the Standard image; Sepia = that luma plus measured offsets R +26.5, G −9.5, B −30.5 (clipped). Cool, Warm, B&W and Sepia were measured on the Standard basis; mixed combinations (for example Vivid + Warm) are not exposed and not measured.</dd>
       <dt>OBSERVATION</dt><dd><b>ISO noise and detail.</b> Noise and softness follow LS2 saved-file measurements. Noise is added on the output codes: luma sigma 0.90 + (ISO 80: 1.25, 100: 1.55, 200: 1.85, 400: 5.80) × a tone weight that falls from 1 in shadows to 0.03 in highlights; chroma sigma (2.6, 3.0, 4.6, 7.2 for ISO 80, 100, 200, 400) × a tone weight (1 up to code 140, 0.2 at 244) × 0.75, drawn as soft 4 px blobs (1 px in the preview). Saved-file measurements: luma about 2 in ISO 80 shadows, rising at ISO 400 to about 4 in mid-tones and 7 in shadows; chroma about 3 at ISO 80 and 7–8 at ISO 400, much stronger than the F30. A faint luma floor stays at every tone and ISO. Softness: a gaussian blur of 1.05 px at ISO 80/100, 1.40 at ISO 200 and 1.75 at ISO 400 (at a 2560 px long side, scaled with the image), plus a wider blur (sigma 0.70 px more) faded in from 35 % of the half frame to the frame edge. The core check gives 10–90 % edge rise 2.23 px at ISO 80 centre, 2.69 px at the right edge, 3.07 px at ISO 200 and 3.72 px at ISO 400; the reference files measure 2.44 px (Fine) with edges 2.4–2.8 px, and 3.2–4.0 px at ISO 400. No sharpening stage (measured overshoot 0.01–0.02). No lens distortion or purple fringing is modelled.</dd>
-      <dt>OBSERVATION</dt><dd><b>JPEG file.</b> All 79 LS2 files are baseline JPEG with no JFIF header, Exif 2.2 APP1, standard Huffman tables and 4:2:2: landscape is 4:2:2 horizontal (Y 2×1) with one DQT segment and one DHT segment; portrait is 4:2:2 vertical (Y 1×2) with two single-table DQT segments and four single-table DHT segments. A DRI segment holds interval 0 in landscape (absent in portrait) and no file has restart markers. The camera uses 20 measured quantisation table pairs. Quality Fine picks the finest pair that fits about 4.1 bits per pixel; Quality Standard JPEG uses the two coarsest pairs. The prototype writes the same layout and tables. It adds an sRGB ICC profile (original files are untagged) and compact EXIF (Make Panasonic, Model DMC-LS2, Software "KC7 emulation - LS2 prototype"). The live viewfinder runs every preview frame through the same JPEG encoder at the preview size (long side up to 720 px), decodes the JPEG and shows that, so the preview carries real 8x8 block, ringing and chroma artifacts; at preview size the 8 px blocks are about 3 times larger relative to the frame than in the 2048 px saved file.</dd>
+      <dt>OBSERVATION</dt><dd><b>JPEG file.</b> All 79 LS2 files are baseline JPEG with no JFIF header, Exif 2.2 APP1, standard Huffman tables and 4:2:2: landscape is 4:2:2 horizontal (Y 2×1) with one DQT segment and one DHT segment; portrait is 4:2:2 vertical (Y 1×2) with two single-table DQT segments and four single-table DHT segments. A DRI segment holds interval 0 in landscape (absent in portrait) and no file has restart markers. The camera uses 20 measured quantisation table pairs. Quality Fine picks the finest pair that fits about 4.1 bits per pixel; Quality Standard JPEG uses the two coarsest pairs. The prototype writes the same layout and tables. It adds an sRGB ICC profile (original files are untagged) and compact EXIF (Make Panasonic, Model DMC-LS2, Software "KC7 emulation - LS2 prototype"). The live viewfinder renders on the WebGPU preview path (video crop to texture, camera process shader, optional JPEG artifact shader to the canvas; long side up to 720 px) with no per-frame pixel readback. The optional artifact shader (toggle in this sheet, on by default) quantises 8x8 blocks with the camera's coarsest measured set and 4:2:2 chroma, so the preview carries JPEG-like block and chroma artifacts; at preview size the 8 px blocks are about 3 times larger relative to the frame than in the 2048 px saved file. Without WebGPU the preview falls back to the CPU core and the camera's own JPEG encoder at preview size, decoded and drawn on the view.</dd>
       <dt>OBSERVATION</dt><dd><b>Framing.</b> The LS2 wide end is 5.8 mm on a 1/2.5" sensor (35 mm equivalent). With the iPhone main camera at 24 mm equivalent, the prototype keeps the centre 24/35 (0.686) of a 4:3 frame, wider than the F30 crop (2/3). Orientation is kept: portrait frames save as 4:2:2 vertical (Y 1×2), landscape as 4:2:2 horizontal (Y 2×1). Long side up to 2048 px, same as the F30 path.</dd>
       <dt>HYPOTHESIS</dt><dd>The softness and noise shapes approximate what was measured on saved files; the JPEG encoder quantisation combines with the added noise. The camera's exact Fine table-choice rule (it changes between sets at similar bpp) is not fully reproduced; the prototype picks the finest measured set inside its bit budget.</dd>
       <dt>OPEN LIMIT</dt><dd>No paired LS2/iPhone photo of the same scene exists yet, so comparison is cross-scene. The iPhone input is its processed sRGB frame, not RAW. Colour bands are fitted on two charts; blues and purples are limited by sRGB gamut and mean chroma miss is about 2.7. ISO 400 noise differs between bright and dim scenes; one curve is used. Lens distortion, chromatic aberration, vignetting and the exact noise-reduction algorithm are not modelled. Picture-mode combinations and white-balance presets are not exposed; the input is the phone's white balance.</dd>
@@ -1349,11 +1349,19 @@
       <dt>OBSERVATION</dt><dd><b>White balance.</b> Daylight on the charts is cool: white R/G 1.001, B/G 1.009; neutral 8 1.031; neutral 6.5 1.037; neutral 5 1.056; neutral 3.5 1.105; black about 1.10 (dark noise is high). R/G stays 0.98-1.02. WB gains R 1.001, G 1.0, B 1.009; near-neutral pixels then get the measured B/G ratio for their output code (coloured pixels keep their hue). Core check matches B/G within 0.003 at all five neutral steps.</dd>
       <dt>OBSERVATION</dt><dd><b>Colour modes.</b> The DSC-W80/H3 Color Mode menu gives Normal (shown as Standard), Vivid, Sepia and B&amp;W; only these four measured renderings are exposed. Vivid vs Normal on the still-life mini chart: chroma x1.27 (W80) / x1.35 (H3) = 1.31 mean, plus a monotone tone curve in linear light through the measured neutral anchors (black L* 14 -> 6, neutral 3.5 34 -> 24, neutral 5 52 -> 48, white 95 -> 93). The curve has a smooth soft toe and no zero crossing, so deep shadows keep detail (the earlier linear contrast line, contrast 1.09 around 0.68 and gain 0.91, clipped them to zero; E57). B&amp;W = Rec.601 luma of the colour image (channel gap 0.00, luma miss 0.3 code). Sepia = that luma + measured offsets R +21.3, G -7.5, B -21.6 (W80 +22.0/-6.5/-20.6, H3 +20.3/-8.5/-22.5).</dd>
       <dt>OBSERVATION</dt><dd><b>Noise, sharpening and lens.</b> Noise measured on flat 64x64 blocks in the SLI ISO series, high-pass sigma, mean of W80 and H3 (dark / mid / bright): ISO 100 0.46 / 0.49 / 0.19; ISO 400 0.81 / 0.94 / 0.68; ISO 800 1.86 / 1.65 / 1.11; ISO 3200 4.64 / 1.88 / 1.13. Chroma noise is low: mid-tone sigma 0.51-0.95. Strong shadow growth; mid and bright tones are held down by noise reduction. Sharpening on the multi-target black bar: 10-90 % rise 2.39 px (W80) / 1.89 px (H3), white overshoot +4.3 % / +2.8 %, dark ring 4-9 %. Core at 3072 px: rise 1.85 px, overshoot 4.5 %, ring 5.8 %. Vignette drops the corner 7 codes on grey 150 (white-paper falloff on the chart 4-7 % for W80, flat for H3, so 5 % at r^2 is used). Corner softness is 0.6 px extra. Blur growth with ISO and purple fringing are not measured: blur growth is a hypothesis, fringing is not modelled.</dd>
-      <dt>OBSERVATION</dt><dd><b>JPEG file.</b> All 77 originals: baseline SOF0, 4:2:2 horizontal (Y 2x1; all landscape, portrait not in the set), no JFIF APP0, no DRI, no restart markers, one DHT segment with the standard Huffman tables, segment order APP1, DQT, DHT, SOF0, SOS. 13 measured quantisation pairs (Y sum 221-1251, chroma 333-1888) form the library; bits/pixel 1.64-3.36 (mean 2.38, median 2.36). The prototype writes the same layout and the measured tables, with compact EXIF (Make SONY, Model DSC-W80, ExifVersion 0221, Software "KC7 emulation - Cyber-shot prototype") and adds an sRGB ICC profile (original files are untagged). Default choice: finest measured table inside 2.50 bpp; on a 26-file fit sample that picks the camera's exact table in 10/26 files and within one set in 15/26. The live viewfinder runs every preview frame through the same JPEG encoder at the preview size (long side up to 720 px), decodes the JPEG and shows that, so the preview carries real 8x8 block, ringing and chroma artifacts; at preview size the 8 px blocks are about 3 times larger relative to the frame than in the 2048 px saved file. The originals show 8-px block structure: the mean luma step across block boundaries is 1.094 times the step inside blocks (p10 1.055, p90 1.151; experiments/cyber_measure.txt section 8).</dd>
+      <dt>OBSERVATION</dt><dd><b>JPEG file.</b> All 77 originals: baseline SOF0, 4:2:2 horizontal (Y 2x1; all landscape, portrait not in the set), no JFIF APP0, no DRI, no restart markers, one DHT segment with the standard Huffman tables, segment order APP1, DQT, DHT, SOF0, SOS. 13 measured quantisation pairs (Y sum 221-1251, chroma 333-1888) form the library; bits/pixel 1.64-3.36 (mean 2.38, median 2.36). The prototype writes the same layout and the measured tables, with compact EXIF (Make SONY, Model DSC-W80, ExifVersion 0221, Software "KC7 emulation - Cyber-shot prototype") and adds an sRGB ICC profile (original files are untagged). Default choice: finest measured table inside 2.50 bpp; on a 26-file fit sample that picks the camera's exact table in 10/26 files and within one set in 15/26. The live viewfinder renders on the WebGPU preview path (video crop to texture, camera process shader, optional JPEG artifact shader to the canvas; long side up to 720 px) with no per-frame pixel readback. The optional artifact shader (toggle in this sheet, on by default) quantises 8x8 blocks with the camera's coarsest measured set and 4:2:2 chroma, so the preview carries JPEG-like block and chroma artifacts; at preview size the 8 px blocks are about 3 times larger relative to the frame than in the 2048 px saved file. Without WebGPU the preview falls back to the CPU core and the camera's own JPEG encoder at preview size, decoded and drawn on the view. The originals show 8-px block structure: the mean luma step across block boundaries is 1.094 times the step inside blocks (p10 1.055, p90 1.151; experiments/cyber_measure.txt section 8).</dd>
       <dt>OBSERVATION</dt><dd><b>Framing.</b> W80 lens 5.8-17.4 mm on a 1/2.5" sensor (35-105 mm equivalent); iPhone main camera 24 mm -> centre 24/35 of a 4:3 frame, same as LS2. Orientation kept; a portrait frame uses the same 4:2:2 horizontal layout (not available in the originals). Long side up to 2048 px.</dd>
       <dt>OPEN LIMIT</dt><dd>Chart pixels come from IR re-saved files (no camera EXIF, flat DQT); tone, colour, noise, sharpening and mode values are measured on those pixels, while EXIF, JPEG tables and file rules come from the 77 DPReview originals. The camera's table-choice rule is only approximated by a bits-per-pixel budget. Blue, purple and purplish blue chroma still miss by 3-9 % after gamut limits and dark skin misses by 7 %. Blur growth above ISO 100, portrait sampling, flash, scene modes, white-balance presets, lens distortion and the exact BIONZ noise-reduction algorithm are not modelled. No paired Cyber-shot/iPhone photo exists; the input is the phone's processed sRGB frame, not RAW.</dd>
     </dl>
     <div class="dbg" id="dbg">
+      <div class="dbghead">
+        <h3>Live preview</h3>
+      </div>
+      <p class="dbgnote">On WebGPU the preview draws the camera frame as a texture, renders it with the camera process shader and, when on, adds JPEG block artifacts with an optional GPU shader. The saved file always uses the camera encoder. Without WebGPU the page falls back to the CPU preview with the real camera JPEG encoder.</p>
+      <div class="row">
+        <button class="btn" id="pvFxToggle" aria-pressed="true">JPEG artifacts: on</button>
+      </div>
+      <p class="dbgnote" id="pvFxOut">Preview artifacts: on (GPU shader when WebGPU runs)</p>
       <div class="dbghead">
         <h3>Debug upload (test database)</h3>
       </div>
@@ -1956,7 +1964,9 @@ function buildExif(dateStr, iso) {
 function encodeJPEG(img, opts) {
   opts = opts || {};
   const w = img.width, h = img.height, src = img.data;
-  if (!w || !h || !src || src.length < w * h * 4) throw new Error('encodeJPEG: bad image');
+  const hasDct = !!(opts.dct && opts.dct.Yc);
+  // with opts.dct the pixels are not read (worker path: dimensions only)
+  if (!w || !h || (!hasDct && (!src || src.length < w * h * 4))) throw new Error('encodeJPEG: bad image');
   const mode = h > w ? '420' : '422';
   const dri = F30_DRI;
   const exifDate = exifDateTime(opts.date || new Date());
@@ -2574,7 +2584,7 @@ const F30_GPU = (function(){
   let outBuf = null, outBufBytes = 0;
   let coefBuf = null, coefBufBytes = 0;
   let dummyBuf = null;
-  let gpuCanvas = null, gpuCtx = null, gpuCtxW = 0, gpuCtxH = 0;
+  let pv = null;
   let dctOk = false;
   let seedCtr = 1;
   const pvParams = new Float32Array(16);
@@ -2634,6 +2644,15 @@ const F30_GPU = (function(){
         paramsBuf = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
         dctParamsBuf = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
         dummyBuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        // shared preview support (video -> texture -> resample -> process ->
+        // optional JPEG artifact shader -> canvas), from compact-gpu.js
+        if (window.KC7GPUPreview) {
+          pv = window.KC7GPUPreview.createPreview(device, {
+            label: 'f30', tables: tables, hdctO: HDCT_O,
+            qTable: window.KC7GPUPreview.previewQTable(F30_Q)
+          });
+          await pv.init();
+        }
         state.ok = true;
         // The DCT pass is optional: if it fails to build, capture still uses
         // the GPU process pass and the CPU FDCT.
@@ -2672,16 +2691,8 @@ const F30_GPU = (function(){
     return initPromise;
   }
   function attachPreviewCanvas(canvasEl){
-    if (canvasEl === gpuCanvas) return true;
-    gpuCanvas = canvasEl;
-    gpuCtx = null; gpuCtxW = 0; gpuCtxH = 0;
-    if (!canvasEl || !state.ok) return false;
-    try {
-      gpuCtx = canvasEl.getContext('webgpu');
-      if (!gpuCtx) throw new Error('webgpu canvas context');
-      gpuCtx.configure({ device: device, format: 'rgba8unorm', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT, alphaMode: 'opaque' });
-      return true;
-    } catch (e) { err = 'canvas: ' + String((e && e.message) || e); gpuCtx = null; return false; }
+    if (!state.ok || !pv) return false;
+    return pv.attach(canvasEl);
   }
   function ensureInput(w, h){
     if (!inTex || inTexW !== w || inTexH !== h) {
@@ -2711,39 +2722,28 @@ const F30_GPU = (function(){
       outTexW = w; outTexH = h;
     }
   }
-  // Live preview: draws the processed frame straight into the GPU canvas
-  // (no pixel readback to the CPU).
-  function preview(srcCanvas, opts){
-    if (!state.ok || !gpuCtx || !srcCanvas) return false;
-    const w = srcCanvas.width, h = srcCanvas.height;
+  // Live preview (E58): video crop -> GPU texture -> resample -> process
+  // shader -> optional JPEG artifact shader -> GPU canvas. No pixel readback.
+  function preview(videoEl, opts){
+    if (!state.ok || !pv || !pv.ready() || !videoEl || !opts) return false;
+    const w = opts.width | 0, h = opts.height | 0;
     if (!w || !h) return false;
-    try {
-      if (gpuCanvas.width !== w || gpuCanvas.height !== h) { gpuCanvas.width = w; gpuCanvas.height = h; gpuCtxW = w; gpuCtxH = h; }
-      ensureInput(w, h);
-      device.queue.copyExternalImageToTexture({ source: srcCanvas }, { texture: inTex }, [w, h]);
-      fillProcessParams(pvParams, w, h, opts, (seedCtr += 7) >>> 0);
+    return pv.render(videoEl, opts.crop, w, h, !!opts.artifacts, function(enc, outView, inView, pw, ph){
+      fillProcessParams(pvParams, pw, ph, opts, (seedCtr += 7) >>> 0);
       device.queue.writeBuffer(paramsBuf, 0, pvParams);
-      const cur = gpuCtx.getCurrentTexture();
       const bg = device.createBindGroup({ layout: layoutProc, entries: [
         { binding: 0, resource: inView },
         { binding: 1, resource: { buffer: paramsBuf } },
         { binding: 2, resource: { buffer: tables } },
-        { binding: 3, resource: cur.createView() },
+        { binding: 3, resource: outView },
         { binding: 4, resource: { buffer: dummyBuf } }
       ]});
-      const enc = device.createCommandEncoder();
       const pass = enc.beginComputePass();
       pass.setPipeline(pipePrev);
       pass.setBindGroup(0, bg);
-      pass.dispatchWorkgroups(Math.ceil(w / 8), Math.ceil(h / 8));
+      pass.dispatchWorkgroups(Math.ceil(pw / 8), Math.ceil(ph / 8));
       pass.end();
-      device.queue.submit([enc.finish()]);
-      return true;
-    } catch (e) {
-      err = 'preview: ' + String((e && e.message) || e);
-      state.ok = false;
-      return false;
-    }
+    });
   }
   async function runProcess(img, opts){
     const w = img.width, h = img.height;
@@ -2809,7 +2809,8 @@ const F30_GPU = (function(){
     enc.copyBufferToBuffer(coefBuf, 0, staging, 0, bytes);
     device.queue.submit([enc.finish()]);
     await staging.mapAsync(GPUMapMode.READ);
-    const all = new Float32Array(staging.getMappedRange());
+    // copy out of the mapped range so the arrays can move to the encode worker
+    const all = new Float32Array(staging.getMappedRange().slice(0));
     const yN = totalY * 64, cN = totalC * 64;
     const dct = {
       Yc: all.subarray(0, yN),
@@ -2819,7 +2820,7 @@ const F30_GPU = (function(){
     };
     return {
       dct: dct,
-      release: function(){ try { staging.unmap(); staging.destroy(); } catch (e) {} }
+      release: function(){ try { staging.unmap(); } catch (e) {} try { staging.destroy(); } catch (e) {} }
     };
   }
   // Capture: GPU process, then GPU FDCT coefficients for encodeJPEG(img, {dct}).
@@ -2845,10 +2846,13 @@ const F30_GPU = (function(){
   function describe(){
     return {
       supported: !!navigator.gpu, ready: state.ok, failed: state.failed, error: err || null,
-      adapter: adapterInfo, dct: dctOk, mode: state.ok ? 'webgpu' : 'cpu'
+      adapter: adapterInfo, dct: dctOk,
+      preview: pv ? pv.describe() : { resample: false, artifacts: false, error: null },
+      mode: state.ok ? 'webgpu' : 'cpu'
     };
   }
   return { init: init, ok: function(){ return state.ok; }, preview: preview, attachPreviewCanvas: attachPreviewCanvas,
+    artifactsOk: function(){ return !!(pv && pv.artifactsOk()); },
     capture: capture, describe: describe, _readPixels: readPixels };
 })();
 window.F30GPU = F30_GPU;
@@ -2922,9 +2926,16 @@ const pcanvas = document.createElement('canvas'), pctx = pcanvas.getContext('2d'
 // size (up to 720 px long side) -> decoded bitmap -> view.
 const jcanvas = document.createElement('canvas'), jctx = jcanvas.getContext('2d', { willReadFrequently: true });
 let pvJpegBusy = false, pvJpegSeq = 0, pvJpegShown = false;
-// GPU preview source: the crop is drawn here (normal 2D context) and uploaded
-// to the GPU with copyExternalImageToTexture; no getImageData in this path.
-const gcanvas = document.createElement('canvas'), gctx = gcanvas.getContext('2d');
+// Preview JPEG artifact shader toggle (GPU preview only; saved files always
+// use the camera encoder). Default on, kept in localStorage; ?jpegfx=0/1
+// overrides it for tests.
+let pvFxOn = true;
+try {
+  const fxq = new URLSearchParams(location.search).get('jpegfx');
+  if (fxq === '0') pvFxOn = false;
+  else if (fxq === '1') pvFxOn = true;
+  else if (localStorage.getItem('f30pvfx') === '0') pvFxOn = false;
+} catch (e) {}
 const screenEl = document.querySelector('.screen');
 const appEl = $('app');
 const hudMp = $('hudMp'), hudClock = $('hudClock');
@@ -3019,15 +3030,16 @@ function buildHapOverlays(){
 }
 
 let stream = null, running = false, rafId = 0, showOrig = false, busy = false;
-let gpuWarm = false;
-// Start WebGPU once (first camera start or photo); frames stay on the CPU
-// core until the device and pipelines are ready, and if WebGPU is missing.
+// Start WebGPU for the active camera (first start, camera switch or photo)
+// and point the shared preview canvas at its device. Each engine has its
+// own device, so every switch must re-attach the canvas. Frames stay on the
+// CPU fallback until the device and pipelines are ready, and when WebGPU is
+// missing.
 function warmGpu(cam){
   const g = cam && cam.gpu;
-  if (!g || gpuWarm) return;
-  gpuWarm = true;
+  if (!g) return;
   g.init().then(function(ok){
-    if (ok) g.attachPreviewCanvas(gpuView);
+    if (ok && g.attachPreviewCanvas) g.attachPreviewCanvas(gpuView);
     refreshDebug();
   }).catch(function(){});
 }
@@ -3252,6 +3264,7 @@ function stopCamera(){
   view.width = 720; view.height = 540;
   pcanvas.width = 720; pcanvas.height = 540;
   screenEl.style.setProperty('--ar', '1.3333');
+  view.hidden = false;
   view.getContext('2d').clearRect(0, 0, view.width, view.height);
   if (gpuView) gpuView.hidden = true;
   vfEmpty.style.display = '';
@@ -3263,7 +3276,7 @@ function stopCamera(){
   btnShutter.disabled = true; btnCompare.disabled = true;
   updateLiveStatus();
 }
-function countLiveFrame(now, drawMs, renderMs, gpuOn){
+function countLiveFrame(now, drawMs, renderMs, gpuOn, previewLabel){
   perfDraw += drawMs; perfRender += renderMs;
   perfFrames++;
   framesSeen++;
@@ -3275,6 +3288,7 @@ function countLiveFrame(now, drawMs, renderMs, gpuOn){
     fps = Math.round(frameCount * 1000 / win);
     livePerf = {
       fps: fps, windowMs: Math.round(win), renderer: gpuOn ? 'webgpu' : 'cpu',
+      preview: previewLabel || (gpuOn ? 'webgpu' : 'cpu+jpeg'),
       drawMs: +(perfDraw / Math.max(1, perfFrames)).toFixed(1),
       renderMs: +(perfRender / Math.max(1, perfFrames)).toFixed(1),
       frameGapMs: perfFrames > 1 ? +(perfGap / (perfFrames - 1)).toFixed(1) : null,
@@ -3299,23 +3313,46 @@ function loop(){
     if (now - rvfcSeenAt > 700) rvfcOn = false;          // no callbacks arriving: timer gate only
     else if (videoFrames === usedVideoFrames) return;    // same camera frame: nothing new to render
   }
-  if (now - lastFrameTs < 50) return;                    // CPU preview, max 20 fps
+  const g = cam.gpu;
+  const gpuTry = !!(g && g.ok() && g.preview);
+  const minGap = gpuTry ? 33 : 50;                       // GPU preview 30 fps, CPU fallback 20 fps
+  if (now - lastFrameTs < minGap) return;
   if (rvfcOn) usedVideoFrames = videoFrames;
   lastFrameTs = now;
   const w = view.width, h = view.height;
   const cr = cam.crop(vw || 1280, vh || 960);
   if (showOrig) {
+    if (gpuView && !gpuView.hidden) { gpuView.hidden = true; view.hidden = false; }
     vctx.imageSmoothingEnabled = true;
     vctx.drawImage(video, cr.sx, cr.sy, cr.sw, cr.sh, 0, 0, w, h);
     return;
   }
+  // Live preview on WebGPU (E58): video crop -> GPU texture -> resample ->
+  // camera process shader -> optional JPEG artifact shader -> GPU canvas.
+  // No getImageData and no CPU core process per frame.
+  if (gpuTry) {
+    const tG = performance.now();
+    let ok = false;
+    try {
+      ok = g.preview(video, {
+        crop: cr, width: w, height: h, iso: iso, strength: strengthV,
+        mode: modeId, quality: qualityId, noise: true, artifacts: pvFxOn
+      });
+    } catch (e) { ok = false; }
+    if (ok) {
+      if (gpuView.hidden) { gpuView.hidden = false; view.hidden = true; }
+      const label = (pvFxOn && g.artifactsOk && g.artifactsOk()) ? 'webgpu+jpegfx' : 'webgpu';
+      countLiveFrame(performance.now(), 0, performance.now() - tG, true, label);
+      return;
+    }
+  }
+  if (gpuView && !gpuView.hidden) { gpuView.hidden = true; view.hidden = false; }
   const tC = performance.now();
-  // Live preview: the camera core runs on the half-size frame, then the
-  // camera's own JPEG encoder (measured tables, measured sampling, measured
-  // layout) compresses the preview frame, the JPEG is decoded and drawn on
-  // the view. The viewfinder therefore shows real compression artifacts
-  // (8x8 blocks, ringing, chroma smear), not an overlay. The WebGPU engines
-  // stay in use for capture (F30, LS2, Cyber-shot).
+  // CPU fallback preview (no WebGPU or GPU not ready): the camera core runs
+  // on the half-size frame, then the camera's own JPEG encoder (measured
+  // tables, measured sampling, measured layout) compresses the preview
+  // frame, the JPEG is decoded and drawn on the view. The viewfinder then
+  // shows real compression artifacts (8x8 blocks, ringing, chroma smear).
   const lw = Math.max(2, w >> 1), lh = Math.max(2, h >> 1);
   if (pcanvas.width !== lw || pcanvas.height !== lh) { pcanvas.width = lw; pcanvas.height = lh; }
   pctx.drawImage(video, cr.sx, cr.sy, cr.sw, cr.sh, 0, 0, lw, lh);
@@ -3349,7 +3386,7 @@ function loop(){
     vctx.drawImage(bmp, 0, 0, mw, mh);
     try { bmp.close(); } catch (e) {}
     pvJpegShown = true;
-    countLiveFrame(performance.now(), drawMs, performance.now() - tC, false);
+    countLiveFrame(performance.now(), drawMs, performance.now() - tC, false, 'cpu+jpeg');
   }).catch(function(){ pvJpegBusy = false; });
 }
 
@@ -3626,6 +3663,7 @@ function setCamera(id){
   isoPop.hidden = true;
   syncCameraUI();
   if (running && video.videoWidth && video.videoHeight) sizeView(video.videoWidth, video.videoHeight);
+  if (running) warmGpu(activeCam());
   updateLiveStatus();
   screenEl.classList.remove('swap'); void screenEl.offsetWidth; screenEl.classList.add('swap');
   refreshDebug();
@@ -3699,6 +3737,100 @@ btnInfo.addEventListener('click', () => { refreshDebug(); sheet.hidden = false; 
 sheetClose.addEventListener('click', () => { sheet.hidden = true; });
 sheet.addEventListener('click', e => { if (e.target === sheet) sheet.hidden = true; });
 
+/* ---------- capture encoder worker (Huffman off the main thread, E58) ----------
+   Capture DCT coefficients (WebGPU path) or processed pixels (CPU path) go
+   to encode-worker.js. The worker runs the active camera core's encodeJPEG
+   and returns the JPEG bytes. On any worker error, or when Worker is not
+   available, the page encodes on the main thread with the same core. */
+let encWorker = null, encWorkerBroken = false, encF30SrcSent = false, encReqSeq = 0;
+let encPending = new Map(), encLastPath = 'main', encLastMs = 0, encLastErr = '';
+function f30CoreSource(){
+  const ss = document.querySelectorAll('script:not([src])');
+  for (let i = 0; i < ss.length; i++) {
+    const t = ss[i].textContent || '';
+    const end = t.indexOf('window.F30 = {');
+    if (end < 0) continue;
+    const st = t.indexOf("'use strict';");
+    const eol = t.indexOf('\n', end);
+    if (st < 0 || st >= end) continue;
+    return t.slice(st, eol < 0 ? undefined : eol);
+  }
+  return '';
+}
+function failEncodeWorker(reason){
+  encWorkerBroken = true;
+  encLastErr = String(reason || 'worker error');
+  const w = encWorker;
+  encWorker = null; encF30SrcSent = false;
+  if (w) { try { w.terminate(); } catch (e) {} }
+  encPending.forEach(function(p){ clearTimeout(p.timer); p.resolve(null); });
+  encPending.clear();
+}
+function startEncodeWorker(){
+  if (encWorker || encWorkerBroken || typeof Worker === 'undefined') return encWorker;
+  try {
+    const w = new Worker('./encode-worker.js');
+    w.onmessage = function(ev){
+      const m = ev.data || {};
+      const p = encPending.get(m.id);
+      if (!p) return;
+      encPending.delete(m.id);
+      clearTimeout(p.timer);
+      if (m.type === 'done' && m.jpeg) {
+        encLastMs = performance.now() - p.t0;
+        p.resolve({
+          data: new Uint8Array(m.jpeg.buf, m.jpeg.byteOffset || 0, m.jpeg.byteLength || undefined),
+          qset: m.jpeg.qset, sets: m.jpeg.sets, sumY: m.jpeg.sumY, sumC: m.jpeg.sumC,
+          mode: m.jpeg.mode, dri: m.jpeg.dri, stride: m.jpeg.stride, bytes: m.jpeg.bytes
+        });
+      } else p.resolve(null);
+    };
+    w.onerror = function(e){ failEncodeWorker((e && e.message) || 'worker script error'); };
+    w.onmessageerror = function(){ failEncodeWorker('worker message error'); };
+    encWorker = w;
+  } catch (e) { failEncodeWorker((e && e.message) || e); }
+  return encWorker;
+}
+function encodeWithWorker(cam, img, opts, dct){
+  const w = startEncodeWorker();
+  if (!w || !img || !img.width || !img.height) return Promise.resolve(null);
+  const msg = { type: 'encode', id: ++encReqSeq, camera: cam.id, width: img.width, height: img.height,
+    opts: { iso: opts.iso, mode: opts.mode, quality: opts.quality, bpp: opts.bpp, stride: opts.stride, qset: opts.qset, date: opts.date } };
+  const transfer = [];
+  if (dct && dct.Yc) {
+    msg.dct = { Yc: dct.Yc, Cbc: dct.Cbc, Crc: dct.Crc, ybw: dct.ybw, ybh: dct.ybh, cbw: dct.cbw, cbh: dct.cbh };
+    transfer.push(dct.Yc.buffer);
+  } else if (img.data) {
+    const copy = new Uint8Array(img.data);
+    msg.pixels = copy.buffer;
+    transfer.push(copy.buffer);
+  } else return Promise.resolve(null);
+  if (cam.id === 'f30' && !encF30SrcSent) {
+    const src = f30CoreSource();
+    if (!src) return Promise.resolve(null);
+    msg.coreSource = src;
+    encF30SrcSent = true;
+  }
+  return new Promise(function(resolve){
+    const timer = setTimeout(function(){ failEncodeWorker('worker timeout'); }, 30000);
+    encPending.set(msg.id, { resolve: resolve, t0: performance.now(), timer: timer });
+    try { w.postMessage(msg, transfer); }
+    catch (e) { encPending.delete(msg.id); clearTimeout(timer); encLastErr = String((e && e.message) || e); resolve(null); }
+  });
+}
+async function encodeJpegAsync(cam, img, encOpts, dct){
+  if (!encWorkerBroken && typeof Worker !== 'undefined') {
+    try {
+      const r = await encodeWithWorker(cam, img, encOpts, dct);
+      if (r) { encLastPath = 'worker'; return r; }
+    } catch (e) { encLastErr = String((e && e.message) || e); }
+  }
+  encLastPath = 'main';
+  // dct buffers were transferred to the worker; if it failed, encode from pixels
+  const dctOkMain = dct && dct.Yc && dct.Yc.length > 0;
+  return cam.core.encodeJPEG(img, dctOkMain ? Object.assign({}, encOpts, { dct: dct }) : encOpts);
+}
+
 /* ---------- capture ---------- */
 function captureFromVideo(){
   const vw = video.videoWidth, vh = video.videoHeight;
@@ -3744,7 +3876,7 @@ function finishCapture(cam, ctx, w, h, src){
   const gpu = cam.gpu;
   const procOpts = cam.processOpts(isoUsed, stUsedF, true);
   const encOpts = cam.encodeOpts(isoUsed);
-  let processMs = 0, encodeMs = 0, jpg = null, gpuUsed = false;
+  let processMs = 0, encodeMs = 0, jpg = null, gpuUsed = false, encodePathUsed = 'main';
 
   function encodeCpu(autoProcess){
     const t0 = performance.now();
@@ -3754,6 +3886,7 @@ function finishCapture(cam, ctx, w, h, src){
     // active camera core encoder: its own quantisation sets and JPEG layout
     jpg = cam.core.encodeJPEG(img, encOpts);
     encodeMs = performance.now() - t1;
+    encodePathUsed = 'main';
   }
   function done(){
     const totalMs = performance.now() - tStart;
@@ -3764,7 +3897,7 @@ function finishCapture(cam, ctx, w, h, src){
       (qualUsed ? '_' + qualUsed : '') + '_look' + stUsed + '_' + ts + '.jpg';
     addShot(cam, url, origReady, name, isoUsed, stUsed, w, h, jpg, modeUsed, qualUsed);
     recordDebug(src, { camera: cam.id, cameraName: cam.name, coreVersion: cam.version,
-      renderer: gpuUsed ? 'webgpu' : 'cpu',
+      renderer: gpuUsed ? 'webgpu' : 'cpu', encodePath: encodePathUsed,
       iso: isoUsed, mode: modeUsed, quality: qualUsed, lookPercent: stUsed, lookStrength: stUsedF, noise: true },
       w, h, jpg, processMs, encodeMs, totalMs, name);
     debugUploadShot(name, jpg);
@@ -3782,8 +3915,9 @@ function finishCapture(cam, ctx, w, h, src){
           if (res.dct) {
             const t1 = performance.now();
             try {
-              // same core encoder; FDCT coefficients arrive from the GPU pass
-              jpg = cam.core.encodeJPEG(img, Object.assign({}, encOpts, { dct: res.dct }));
+              // same core encoder (Huffman), in the worker when available
+              jpg = await encodeJpegAsync(cam, img, encOpts, res.dct);
+              encodePathUsed = encLastPath;
             } finally { res.release(); }
             encodeMs = performance.now() - t1;
             done();
@@ -3792,7 +3926,8 @@ function finishCapture(cam, ctx, w, h, src){
           if (res.pixels) {
             img.data.set(res.pixels);
             const t1 = performance.now();
-            jpg = cam.core.encodeJPEG(img, encOpts);
+            jpg = await encodeJpegAsync(cam, img, encOpts, null);
+            encodePathUsed = encLastPath;
             encodeMs = performance.now() - t1;
             done();
             return;
@@ -3800,7 +3935,13 @@ function finishCapture(cam, ctx, w, h, src){
         }
       }
     }
-    encodeCpu(true);
+    const t0 = performance.now();
+    cam.core.process(img, procOpts);
+    processMs = performance.now() - t0;
+    const t1 = performance.now();
+    jpg = await encodeJpegAsync(cam, img, encOpts, null);
+    encodePathUsed = encLastPath;
+    encodeMs = performance.now() - t1;
     done();
   }
   run().catch(function(err){
@@ -3981,7 +4122,9 @@ function variableState(){
   return {
     running: running, busy: busy, showOrig: showOrig, iso: iso,
     renderer: (livePerf && livePerf.renderer) || 'cpu',
-    preview: 'jpeg',
+    preview: (livePerf && livePerf.preview) || 'cpu+jpeg',
+    previewArtifacts: pvFxOn,
+    worker: { supported: typeof Worker !== 'undefined', ready: !!encWorker, failed: encWorkerBroken, lastPath: encLastPath, lastMs: Math.round(encLastMs), error: encLastErr || null },
     gpu: activeCam().gpu ? activeCam().gpu.describe() : null,
     lookStrength: strengthV, lookPercent: Math.round(strengthV * 100),
     activeCamera: activeCamId, mode: modeId, quality: qualityId,
@@ -4079,6 +4222,22 @@ $('fileCopy').addEventListener('click', async () => {
   setTimeout(() => { btn.textContent = 'Copy file check'; }, 1800);
 });
 $('dbgRefresh').addEventListener('click', refreshDebug);
+
+/* ---------- preview artifact shader toggle (GPU preview) ---------- */
+const pvFxToggle = $('pvFxToggle'), pvFxOut = $('pvFxOut');
+function pvFxStatus(){
+  if (pvFxToggle) { pvFxToggle.textContent = 'JPEG artifacts: ' + (pvFxOn ? 'on' : 'off'); pvFxToggle.setAttribute('aria-pressed', pvFxOn ? 'true' : 'false'); }
+  if (pvFxOut) pvFxOut.textContent = 'Preview artifacts: ' + (pvFxOn ? 'on' : 'off') + ' (GPU shader when WebGPU runs)';
+}
+if (pvFxToggle) {
+  pvFxStatus();
+  pvFxToggle.addEventListener('click', function(){
+    pvFxOn = !pvFxOn;
+    try { localStorage.setItem('f30pvfx', pvFxOn ? '1' : '0'); } catch (e) {}
+    pvFxStatus();
+    refreshDebug();
+  });
+}
 
 /* ---------- debug upload: opt-in, off by default, no key ---------- */
 let dbgUploadOn = false;

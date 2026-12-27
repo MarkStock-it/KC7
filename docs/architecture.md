@@ -88,10 +88,16 @@ writes a baseline JPEG with the measured F30 quantisation tables, 4:2:2
 Exif segment (date, ISO, camera name) and an APP2 sRGB ICC profile. Details
 in `docs/rendering-pipeline.md`.
 
-Data flow, live path: camera frame -> `view` canvas (preview, long side up to
-720 px) -> on shutter: centre crop of the full frame (long side capped at
-2048 px) -> `F30.process` -> `F30.encodeJPEG` -> Blob -> playback roll (new
-photo at the end), thumbnail, debug record. The Save button calls
+Data flow, live path (E58): camera frame -> `copyExternalImageToTexture`
+crop -> box-average resample pass -> active camera process shader ->
+optional JPEG artifact shader -> WebGPU canvas `#gpuView` (preview size, long
+side up to 720 px); no `getImageData` on GPU frames. Without WebGPU the page
+shows the 2D `#view` canvas with the CPU core + camera JPEG path (E49). On
+shutter: centre crop of the full frame (long side capped at 2048 px) -> GPU
+process + FDCT (or CPU core) -> DCT arrays sent to `encode-worker.js` for the
+core `encodeJPEG` (quantisation set, Huffman, EXIF, ICC; falls back to the
+main thread on worker error) -> Blob -> playback roll (new photo at the end),
+thumbnail, debug record. The Save button calls
 `navigator.share` with the JPEG File when the browser can share files (iPhone:
 share sheet, "Save Image" goes to Photos); otherwise it starts a download.
 Photo-file path: picked file -> decode -> same crop and pipeline.
@@ -108,6 +114,9 @@ Photo-file path: picked file -> decode -> same crop and pipeline.
 | `f30_noise_roundtrip.py` | measures flat-patch sigma before and after the F30 JPEG and compares with the F30 mini-chart noise targets |
 | `f30_lab.py` | offline photo lab: crop, render, save, comparison sheet, metrics |
 | `chart_measure.py`, `tone_curve.py`, `iso_audit.py`, `f30_stats.py`, `photo_probe.py`, `check_f30_exif.py`, `audit_noise_estimator.py`, `make_catalog.py`, `make_report.py` | earlier measurement tools for the reference files, charts, ISO series and stats (E0-E13) |
+| `camera_profiles_check.js`, `ls2_core_check.js`, `cybershot_core_check.js`, `ls2_jpeg_check.js` | Node checks for the LS2 and Cyber-shot cores, profile data, page wiring, cached shell and quantisation-set sums |
+| `gpu_parity_check.js` | headless Chromium CPU vs GPU tolerance test, noise off, 15 cases (all cameras + preview size): mean abs diff <= 0.001, max <= 2 codes, same Q set |
+| `preview_worker_check.js` | headless Chromium check of WebGPU preview (no `getImageData`), artifact shader on/off block structure, worker capture, and the three fallbacks (no Worker, worker error, no WebGPU) |
 
 #### 3. Reference data and results
 
@@ -429,3 +438,39 @@ checked at `?rev=<n>` to avoid a cached copy.
   F30 only). Preview frame rate on the phone is unchanged (preview is CPU
   + JPEG for all cameras). GPU noise uses the hash RNG (same distribution,
   different values).
+
+### 2026-12-27: WebGPU live preview, JPEG artifact shader, capture worker (E58)
+
+- **FACT**: all three cameras use `window.KC7GPUPreview.createPreview` in
+  `prototype/compact-gpu.js` for live preview: video crop ->
+  `copyExternalImageToTexture` -> box-average resample compute pass -> camera
+  process shader (`mainPreview`/`mainPreviewB`) -> optional JPEG artifact
+  shader (`fxWgsl`) -> WebGPU canvas `#gpuView` (`rgba8unorm`). No 2D canvas
+  and no `getImageData` on GPU frames. The 2D `#view` canvas keeps the E49
+  CPU core + JPEG preview for the no-WebGPU fallback.
+- **FACT**: artifact shader: one 128-thread workgroup = one 16x8 4:2:2 MCU
+  (2 luma + Cb + Cr 8x8 blocks), FDCT with core `HDCT`, quantise with the
+  camera's coarsest measured Q set (`previewQTable`), IDCT, back to RGB.
+  Toggle: Info sheet "Live preview" `#pvFxToggle` (default on, `localStorage
+  'f30pvfx'`, `?jpegfx=0/1`). Preview approximation only: all orientations
+  4:2:2 horizontal; preview-size block scale.
+- **FACT**: `prototype/encode-worker.js` runs the capture `encodeJPEG` from
+  transferred DCT arrays; LS2/Cyber cores via `importScripts`, F30 core source
+  sent once by the page. Fallback to main-thread encode on no Worker, worker
+  error or timeout (`encodePath: 'main'`). Debug fields: `livePerf.preview`
+  (`webgpu+jpegfx`, `webgpu`, `cpu+jpeg`), `variables.preview`,
+  `variables.previewArtifacts`, `variables.worker`, `lastCapture.settings.
+  encodePath`. Service worker cache `f30-camera-v26`, shell adds
+  `./encode-worker.js`.
+- **FACT (bug fixed)**: the shared `#gpuView` canvas must be re-attached to
+  the active camera's device on every camera switch (`warmGpu` ->
+  `attachPreviewCanvas`); before the fix, returning to a warmed camera gave
+  blank frames while `livePerf` still reported `webgpu`.
+- **OBSERVATION**: `tools/gpu_parity_check.js`: 15/15, noise off, mean abs
+  diff 0-0.000109, max diff 0-2 codes, same Q set in all cases, JPEG bytes
+  0-183 apart. `tools/preview_worker_check.js`: 24/24, GPU preview 20-25 fps
+  with 0 `getImageData` calls, worker capture `encodePath worker` with valid
+  EXIF for all three, artifact shader on/off mean diff 1.53 and 8-px block
+  ratios higher with the shader on, all fallbacks give valid JPEGs.
+- **OPEN LIMIT**: never run on the real iPhone (no phone connected). Desktop
+  Chromium 161 only. Preview host still serves E55 (cache v25).

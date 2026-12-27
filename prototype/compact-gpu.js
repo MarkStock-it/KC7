@@ -11,8 +11,10 @@
 
    Capture: process shader(s) -> 8-bit frame -> FDCT -> coefficients to
    the core's encodeJPEG(img, { dct }) (Huffman, quantisation sets, EXIF,
-   ICC unchanged). Live preview stays on the CPU core + JPEG path for
-   all cameras (E49); the engines are capture only.
+   ICC unchanged). Live preview (E58): video crop -> GPU texture -> box
+   resample -> the same process shader(s) -> optional JPEG artifact shader
+   (8x8 DCT, quantise, IDCT with the camera's coarsest measured set and
+   4:2:2 chroma) -> WebGPU canvas, with no getImageData per frame.
 
    Without WebGPU, or on any GPU error, the page stays on the CPU core
    (automatic fallback; debug state shows renderer and gpu.describe()).
@@ -169,11 +171,7 @@ fn wC(yc: f32) -> f32 {
   return 0.20;
 }
 
-@compute @workgroup_size(8, 8)
-fn mainCapture(@builtin(global_invocation_id) gid: vec3<u32>) {
-  if (gid.x >= u32(P.w) || gid.y >= u32(P.h)) { return; }
-  let px = i32(gid.x);
-  let py = i32(gid.y);
+fn shadeL(px: i32, py: i32) -> vec3<f32> {
   var r = 0.0;
   var g = 0.0;
   var b = 0.0;
@@ -301,12 +299,21 @@ fn mainCapture(@builtin(global_invocation_id) gid: vec3<u32>) {
     go = sg + (go - sg) * P.strength;
     bo = sb + (bo - sb) * P.strength;
   }
-  let ro8 = clamp(floor(ro + 0.5), 0.0, 255.0);
-  let go8 = clamp(floor(go + 0.5), 0.0, 255.0);
-  let bo8 = clamp(floor(bo + 0.5), 0.0, 255.0);
+  return vec3<f32>(clamp(floor(ro + 0.5), 0.0, 255.0), clamp(floor(go + 0.5), 0.0, 255.0), clamp(floor(bo + 0.5), 0.0, 255.0));
+}
+@compute @workgroup_size(8, 8)
+fn mainCapture(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x >= u32(P.w) || gid.y >= u32(P.h)) { return; }
+  let c = shadeL(i32(gid.x), i32(gid.y));
   let i = gid.y * u32(P.w) + gid.x;
-  outBuf[i] = u32(ro8) | (u32(go8) << 8u) | (u32(bo8) << 16u) | 0xFF000000u;
-  textureStore(outTex, vec2<i32>(px, py), vec4<f32>(ro8 / 255.0, go8 / 255.0, bo8 / 255.0, 1.0));
+  outBuf[i] = u32(c.x) | (u32(c.y) << 8u) | (u32(c.z) << 16u) | 0xFF000000u;
+  textureStore(outTex, vec2<i32>(i32(gid.x), i32(gid.y)), vec4<f32>(c / 255.0, 1.0));
+}
+@compute @workgroup_size(8, 8)
+fn mainPreview(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x >= u32(P.w) || gid.y >= u32(P.h)) { return; }
+  let c = shadeL(i32(gid.x), i32(gid.y));
+  textureStore(outTex, vec2<i32>(i32(gid.x), i32(gid.y)), vec4<f32>(c / 255.0, 1.0));
 }
 `;
 
@@ -601,13 +608,8 @@ fn wCc(yc: f32) -> f32 {
   return 0.72 - 0.12 * min(1.0, (yc - 204.0) / 51.0);
 }
 
-@compute @workgroup_size(8, 8)
-fn mainB(@builtin(global_invocation_id) gid: vec3<u32>) {
-  if (gid.x >= u32(P.w) || gid.y >= u32(P.h)) { return; }
-  let px = i32(gid.x);
-  let py = i32(gid.y);
-  let i = gid.y * u32(P.w) + gid.x;
-  let idx = i * 3u;
+fn shadeB(px: i32, py: i32) -> vec3<f32> {
+  let idx = (u32(py) * u32(P.w) + u32(px)) * 3u;
   var r = mid[idx];
   var g = mid[idx + 1u];
   var b = mid[idx + 2u];
@@ -645,11 +647,21 @@ fn mainB(@builtin(global_invocation_id) gid: vec3<u32>) {
     g = sg + (g - sg) * P.strength;
     b = sb + (b - sb) * P.strength;
   }
-  let r8 = clamp(floor(r + 0.5), 0.0, 255.0);
-  let g8 = clamp(floor(g + 0.5), 0.0, 255.0);
-  let b8 = clamp(floor(b + 0.5), 0.0, 255.0);
-  outBuf[i] = u32(r8) | (u32(g8) << 8u) | (u32(b8) << 16u) | 0xFF000000u;
-  textureStore(outTex, vec2<i32>(px, py), vec4<f32>(r8 / 255.0, g8 / 255.0, b8 / 255.0, 1.0));
+  return vec3<f32>(clamp(floor(r + 0.5), 0.0, 255.0), clamp(floor(g + 0.5), 0.0, 255.0), clamp(floor(b + 0.5), 0.0, 255.0));
+}
+@compute @workgroup_size(8, 8)
+fn mainB(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x >= u32(P.w) || gid.y >= u32(P.h)) { return; }
+  let c = shadeB(i32(gid.x), i32(gid.y));
+  let i = gid.y * u32(P.w) + gid.x;
+  outBuf[i] = u32(c.x) | (u32(c.y) << 8u) | (u32(c.z) << 16u) | 0xFF000000u;
+  textureStore(outTex, vec2<i32>(i32(gid.x), i32(gid.y)), vec4<f32>(c / 255.0, 1.0));
+}
+@compute @workgroup_size(8, 8)
+fn mainPreviewB(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x >= u32(P.w) || gid.y >= u32(P.h)) { return; }
+  let c = shadeB(i32(gid.x), i32(gid.y));
+  textureStore(outTex, vec2<i32>(i32(gid.x), i32(gid.y)), vec4<f32>(c / 255.0, 1.0));
 }
 `;
 
@@ -754,6 +766,267 @@ fn mainDct(@builtin(global_invocation_id) gid: vec3<u32>) {
 `;
 }
 
+/* ---------- shared live-preview support (E58) ----------
+   video crop -> GPU texture -> box resample to preview size -> camera
+   process pass(es) -> optional JPEG artifact shader -> canvas texture.
+   Nothing is read back to the CPU (no getImageData). The artifact shader
+   runs one 16x8 MCU per workgroup: two 8x8 luma blocks and one 8x8 Cb and
+   Cr block (4:2:2 horizontal), 8x8 FDCT, quantise with the camera's
+   coarsest measured set in natural order, 8x8 IDCT, back to RGB. */
+const ZIGZAG_PV = [0,1,8,16,9,2,3,10,17,24,32,25,18,11,4,5,12,19,26,33,40,48,41,34,27,20,13,6,7,14,21,28,35,42,49,56,57,50,43,36,29,22,15,23,30,37,44,51,58,59,52,45,38,31,39,46,53,60,61,54,47,55,62,63];
+function previewQTable(Q){
+  const q = Q && Q.length ? Q[Q.length - 1] : null;
+  const out = new Float32Array(128);
+  if (!q) return out;
+  for (let k = 0; k < 64; k++) {
+    out[ZIGZAG_PV[k]] = q[k];
+    out[64 + ZIGZAG_PV[k]] = q[64 + k];
+  }
+  return out;
+}
+const RESAMPLE_WGSL = `
+struct RsParams { sw: f32, sh: f32, dw: f32, dh: f32 };
+@group(0) @binding(0) var rsSrc: texture_2d<f32>;
+@group(0) @binding(1) var<uniform> RP: RsParams;
+@group(0) @binding(2) var rsDst: texture_storage_2d<rgba8unorm, write>;
+@compute @workgroup_size(8, 8)
+fn mainResample(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x >= u32(RP.dw) || gid.y >= u32(RP.dh)) { return; }
+  let sx = RP.sw / RP.dw;
+  let sy = RP.sh / RP.dh;
+  let nx = min(8, max(1, i32(ceil(sx))));
+  let ny = min(8, max(1, i32(ceil(sy))));
+  let x0 = f32(gid.x) * sx;
+  let y0 = f32(gid.y) * sy;
+  var acc = vec3<f32>(0.0, 0.0, 0.0);
+  for (var j: i32 = 0; j < ny; j = j + 1) {
+    for (var i: i32 = 0; i < nx; i = i + 1) {
+      let px = clamp(i32(floor(x0 + (f32(i) + 0.5) * sx / f32(nx))), 0, i32(RP.sw) - 1);
+      let py = clamp(i32(floor(y0 + (f32(j) + 0.5) * sy / f32(ny))), 0, i32(RP.sh) - 1);
+      acc = acc + textureLoad(rsSrc, vec2<i32>(px, py), 0).rgb;
+    }
+  }
+  textureStore(rsDst, vec2<i32>(i32(gid.x), i32(gid.y)), vec4<f32>(acc / f32(nx * ny), 1.0));
+}
+`;
+function fxWgsl(hdctO){
+  return `
+const HDCT_O: i32 = ${hdctO};
+struct FxParams { w: f32, h: f32, p0: f32, p1: f32 };
+@group(0) @binding(0) var fxSrc: texture_2d<f32>;
+@group(0) @binding(1) var<uniform> FP: FxParams;
+@group(0) @binding(2) var<storage, read> fxTab: array<f32>;
+@group(0) @binding(3) var<storage, read> fxQ: array<f32>;
+@group(0) @binding(4) var fxDst: texture_storage_2d<rgba8unorm, write>;
+
+var<workgroup> buf: array<f32, 256>;
+var<workgroup> qbuf: array<f32, 256>;
+
+fn fxAt(x: i32, y: i32) -> vec3<f32> {
+  let cx = clamp(x, 0, i32(FP.w) - 1);
+  let cy = clamp(y, 0, i32(FP.h) - 1);
+  let c = textureLoad(fxSrc, vec2<i32>(cx, cy), 0);
+  return vec3<f32>(floor(c.r * 255.0 + 0.5), floor(c.g * 255.0 + 0.5), floor(c.b * 255.0 + 0.5));
+}
+@compute @workgroup_size(128)
+fn mainFx(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) lid: u32) {
+  let lx = i32(lid % 16u);
+  let ly = i32(lid / 16u);
+  let bx = i32(wid.x) * 16;
+  let by = i32(wid.y) * 8;
+  let px = bx + lx;
+  let py = by + ly;
+  let c = fxAt(px, py);
+  let lblock = lx >> 3;
+  buf[lblock * 64 + ly * 8 + (lx & 7)] = 0.299 * c.x + 0.587 * c.y + 0.114 * c.z - 128.0;
+  if (lx < 8) {
+    let c0 = fxAt(bx + lx * 2, py);
+    let c1 = fxAt(bx + lx * 2 + 1, py);
+    let r = (c0.x + c1.x) * 0.5;
+    let g = (c0.y + c1.y) * 0.5;
+    let b = (c0.z + c1.z) * 0.5;
+    buf[128 + ly * 8 + lx] = -0.168736 * r - 0.331264 * g + 0.5 * b;
+    buf[192 + ly * 8 + lx] = 0.5 * r - 0.418688 * g - 0.081312 * b;
+  }
+  workgroupBarrier();
+  for (var k: u32 = lid; k < 256u; k = k + 128u) {
+    let blk = i32(k / 64u);
+    let idx = i32(k % 64u);
+    let u = idx & 7;
+    let v = idx >> 3;
+    var sum = 0.0;
+    for (var yy: i32 = 0; yy < 8; yy = yy + 1) {
+      var row = 0.0;
+      for (var xx: i32 = 0; xx < 8; xx = xx + 1) {
+        row = row + fxTab[HDCT_O + u * 8 + xx] * buf[blk * 64 + yy * 8 + xx];
+      }
+      sum = sum + fxTab[HDCT_O + v * 8 + yy] * row;
+    }
+    let coef = 0.25 * sum;
+    let qv = max(1.0, select(fxQ[idx], fxQ[64 + idx], blk >= 2));
+    let t = coef / qv;
+    let qi = select(floor(t + 0.5), -floor(-t + 0.5), t < 0.0);
+    qbuf[blk * 64 + idx] = qi * qv;
+  }
+  workgroupBarrier();
+  for (var k: u32 = lid; k < 256u; k = k + 128u) {
+    let blk = i32(k / 64u);
+    let idx = i32(k % 64u);
+    let x = idx & 7;
+    let y = idx >> 3;
+    var sum = 0.0;
+    for (var v: i32 = 0; v < 8; v = v + 1) {
+      var col = 0.0;
+      for (var u: i32 = 0; u < 8; u = u + 1) {
+        col = col + fxTab[HDCT_O + u * 8 + x] * qbuf[blk * 64 + v * 8 + u];
+      }
+      sum = sum + fxTab[HDCT_O + v * 8 + y] * col;
+    }
+    buf[blk * 64 + idx] = 0.25 * sum;
+  }
+  workgroupBarrier();
+  if (px < i32(FP.w) && py < i32(FP.h)) {
+    let y0 = buf[lblock * 64 + ly * 8 + (lx & 7)] + 128.0;
+    let cidx = ly * 8 + (lx >> 1);
+    let cb = buf[128 + cidx];
+    let cr = buf[192 + cidx];
+    let r = clamp(floor(y0 + 1.402 * cr + 0.5), 0.0, 255.0);
+    let g = clamp(floor(y0 - 0.344136 * cb - 0.714136 * cr + 0.5), 0.0, 255.0);
+    let b = clamp(floor(y0 + 1.772 * cb + 0.5), 0.0, 255.0);
+    textureStore(fxDst, vec2<i32>(px, py), vec4<f32>(r / 255.0, g / 255.0, b / 255.0, 1.0));
+  }
+}
+`;
+}
+
+function createPreview(device, opt){
+  let canvas = null, ctx = null;
+  let vidTex = null, vidW = 0, vidH = 0, vidView = null;
+  let inTex = null, inW = 0, inH = 0, inView = null;
+  let prevTex = null, prevW = 0, prevH = 0, prevView = null;
+  let layoutRes = null, layoutFx = null, pipeRes = null, pipeFx = null;
+  let resParams = null, fxParams = null, fxQ = null;
+  let resOk = false, fxOk = false, fxErr = '';
+  const rp = new Float32Array(4), fp = new Float32Array(4);
+
+  async function build(code, entry, layout, label){
+    const mod = device.createShaderModule({ code: code, label: label + '-' + entry });
+    if (mod.getCompilationInfo) {
+      const ci = await mod.getCompilationInfo();
+      const msgs = (ci.messages || []).filter(m => m.type === 'error');
+      if (msgs.length) throw new Error(entry + ' shader: ' + msgs.map(m => m.message + ' @' + m.lineNum).join('; '));
+    }
+    const pl = device.createPipelineLayout({ bindGroupLayouts: [layout] });
+    return device.createComputePipeline({ layout: pl, compute: { module: mod, entryPoint: entry } });
+  }
+
+  async function init(){
+    try {
+      resParams = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      layoutRes = device.createBindGroupLayout({ entries: [
+        { binding: 0, visibility: GPUShaderStage.COMPUTE, texture: { sampleType: 'float', viewDimension: '2d' } },
+        { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
+        { binding: 2, visibility: GPUShaderStage.COMPUTE, storageTexture: { access: 'write-only', format: 'rgba8unorm', viewDimension: '2d' } }
+      ]});
+      pipeRes = await build(RESAMPLE_WGSL, 'mainResample', layoutRes, opt.label + '-res');
+      resOk = true;
+    } catch (e) { resOk = false; }
+    try {
+      fxParams = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      layoutFx = device.createBindGroupLayout({ entries: [
+        { binding: 0, visibility: GPUShaderStage.COMPUTE, texture: { sampleType: 'float', viewDimension: '2d' } },
+        { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
+        { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+        { binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+        { binding: 4, visibility: GPUShaderStage.COMPUTE, storageTexture: { access: 'write-only', format: 'rgba8unorm', viewDimension: '2d' } }
+      ]});
+      pipeFx = await build(fxWgsl(opt.hdctO), 'mainFx', layoutFx, opt.label + '-fx');
+      fxQ = device.createBuffer({ size: 512, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+      device.queue.writeBuffer(fxQ, 0, opt.qTable || new Float32Array(128));
+      fxOk = true;
+    } catch (e) { fxOk = false; fxErr = String((e && e.message) || e); }
+  }
+
+  function attach(canvasEl){
+    if (!canvasEl) return false;
+    try {
+      const c = canvasEl.getContext('webgpu');
+      if (!c) throw new Error('webgpu canvas context');
+      c.configure({ device: device, format: 'rgba8unorm', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT, alphaMode: 'opaque' });
+      canvas = canvasEl; ctx = c;
+      return true;
+    } catch (e) { canvas = null; ctx = null; return false; }
+  }
+
+  function render(videoEl, crop, w, h, artifacts, emit){
+    if (!resOk || !ctx || !canvas || !videoEl || !emit) return false;
+    const cw = crop ? crop.sw | 0 : 0, ch = crop ? crop.sh | 0 : 0;
+    const sx = crop ? Math.max(0, crop.sx | 0) : 0, sy = crop ? Math.max(0, crop.sy | 0) : 0;
+    if (!w || !h || cw < 1 || ch < 1) return false;
+    try {
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      if (!vidTex || vidW !== cw || vidH !== ch) {
+        if (vidTex) vidTex.destroy();
+        vidTex = device.createTexture({ size: [cw, ch], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
+        vidView = vidTex.createView(); vidW = cw; vidH = ch;
+      }
+      if (!inTex || inW !== w || inH !== h) {
+        if (inTex) inTex.destroy();
+        inTex = device.createTexture({ size: [w, h], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
+        inView = inTex.createView(); inW = w; inH = h;
+      }
+      const wantFx = !!artifacts && fxOk;
+      if (wantFx && (!prevTex || prevW !== w || prevH !== h)) {
+        if (prevTex) prevTex.destroy();
+        prevTex = device.createTexture({ size: [w, h], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING });
+        prevView = prevTex.createView(); prevW = w; prevH = h;
+      }
+      device.queue.copyExternalImageToTexture({ source: videoEl, origin: { x: sx, y: sy } }, { texture: vidTex }, [cw, ch]);
+      const enc = device.createCommandEncoder();
+      rp[0] = cw; rp[1] = ch; rp[2] = w; rp[3] = h;
+      device.queue.writeBuffer(resParams, 0, rp);
+      const bgR = device.createBindGroup({ layout: layoutRes, entries: [
+        { binding: 0, resource: vidView },
+        { binding: 1, resource: { buffer: resParams } },
+        { binding: 2, resource: inView }
+      ]});
+      const pr = enc.beginComputePass();
+      pr.setPipeline(pipeRes); pr.setBindGroup(0, bgR);
+      pr.dispatchWorkgroups(Math.ceil(w / 8), Math.ceil(h / 8));
+      pr.end();
+      const curView = ctx.getCurrentTexture().createView();
+      emit(enc, wantFx ? prevView : curView, inView, w, h);
+      if (wantFx) {
+        fp[0] = w; fp[1] = h; fp[2] = 0; fp[3] = 0;
+        device.queue.writeBuffer(fxParams, 0, fp);
+        const bgF = device.createBindGroup({ layout: layoutFx, entries: [
+          { binding: 0, resource: prevView },
+          { binding: 1, resource: { buffer: fxParams } },
+          { binding: 2, resource: { buffer: opt.tables } },
+          { binding: 3, resource: { buffer: fxQ } },
+          { binding: 4, resource: curView }
+        ]});
+        const pf = enc.beginComputePass();
+        pf.setPipeline(pipeFx); pf.setBindGroup(0, bgF);
+        pf.dispatchWorkgroups(Math.ceil(w / 16), Math.ceil(h / 8));
+        pf.end();
+      }
+      device.queue.submit([enc.finish()]);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  return {
+    init: init,
+    attach: attach,
+    render: render,
+    ready: function(){ return resOk && !!ctx; },
+    artifactsOk: function(){ return fxOk; },
+    describe: function(){ return { resample: resOk, artifacts: fxOk, error: fxErr || null }; }
+  };
+}
+root.KC7GPUPreview = { createPreview: createPreview, previewQTable: previewQTable, ZIGZAG: ZIGZAG_PV };
+
 /* ---------- shared engine (device, buffers, pipelines, capture) ---------- */
 function makeTables(src, layout){
   let n = 0;
@@ -773,7 +1046,8 @@ function createEngine(opt){
   let midBuf = null, midBytes = 0;
   let coefBuf = null, coefBufBytes = 0;
   let layoutIn = null, layoutMid = null, layoutB = null, layoutDct = null;
-  let pipeA = null, pipeB = null, pipeDct = null;
+  let pipeA = null, pipeB = null, pipeDct = null, pipePvA = null, pipePvB = null, dummy = null;
+  let pv = null;
   let dctOk = false, dctErr = '';
   let seedCtr = 1;
   const pA = new Float32Array(24), pB = new Float32Array(16), pDct = new Float32Array(16);
@@ -849,8 +1123,18 @@ function createEngine(opt){
         if (opt.stages === 2) {
           pipeA = await buildPipeline(opt.procA, 'mainA', layoutMid);
           pipeB = await buildPipeline(opt.procB, 'mainB', layoutB);
+          pipePvB = await buildPipeline(opt.procB, 'mainPreviewB', layoutB);
         } else {
           pipeA = await buildPipeline(opt.procA, 'mainCapture', layoutIn);
+          pipePvA = await buildPipeline(opt.procA, 'mainPreview', layoutIn);
+        }
+        dummy = device.createBuffer({ size: 16, usage: GPUBufferUsage.STORAGE });
+        if (opt.core && opt.core.Q && root.KC7GPUPreview) {
+          pv = root.KC7GPUPreview.createPreview(device, {
+            label: opt.label, tables: tables, hdctO: opt.hdctO,
+            qTable: root.KC7GPUPreview.previewQTable(opt.core.Q)
+          });
+          await pv.init();
         }
         state.ok = true;
         // warm-up: pays the driver's first-use pipeline compile at start-up,
@@ -898,14 +1182,70 @@ function createEngine(opt){
       });
       outTexW = w; outTexH = h;
     }
-    if (opt.stages === 2) {
-      const mbytes = w * h * 3 * 4;
-      if (!midBuf || midBytes < mbytes) {
-        if (midBuf) midBuf.destroy();
-        midBuf = device.createBuffer({ size: mbytes, usage: GPUBufferUsage.STORAGE });
-        midBytes = mbytes;
-      }
+    if (opt.stages === 2) ensureMid(w, h);
+  }
+  function ensureMid(w, h){
+    const mbytes = w * h * 3 * 4;
+    if (!midBuf || midBytes < mbytes) {
+      if (midBuf) midBuf.destroy();
+      midBuf = device.createBuffer({ size: mbytes, usage: GPUBufferUsage.STORAGE });
+      midBytes = mbytes;
     }
+  }
+
+  // Live preview: video crop -> GPU texture -> resample -> process pass(es)
+  // -> optional JPEG artifact pass -> GPU canvas. No pixel readback.
+  function attachPreviewCanvas(canvasEl){ return pv ? pv.attach(canvasEl) : false; }
+  function preview(videoEl, opts){
+    if (!state.ok || !pv || !pv.ready() || !videoEl || !opts) return false;
+    const w = opts.width | 0, h = opts.height | 0;
+    if (!w || !h) return false;
+    if (opt.stages === 2) ensureMid(w, h);
+    return pv.render(videoEl, opts.crop, w, h, !!opts.artifacts, function(enc, outView, inView, pw, ph){
+      const seed = (seedCtr += 7) >>> 0;
+      opt.fillA(pA, pw, ph, opts, seed);
+      device.queue.writeBuffer(paramsA, 0, pA);
+      if (opt.stages === 2) {
+        opt.fillB(pB, pw, ph, opts, seed);
+        device.queue.writeBuffer(paramsB, 0, pB);
+        const bgA = device.createBindGroup({ layout: layoutMid, entries: [
+          { binding: 0, resource: inView },
+          { binding: 1, resource: { buffer: paramsA } },
+          { binding: 2, resource: { buffer: tables } },
+          { binding: 3, resource: { buffer: midBuf } }
+        ]});
+        const pa = enc.beginComputePass();
+        pa.setPipeline(pipeA);
+        pa.setBindGroup(0, bgA);
+        pa.dispatchWorkgroups(Math.ceil(pw / 8), Math.ceil(ph / 8));
+        pa.end();
+        const bgB = device.createBindGroup({ layout: layoutB, entries: [
+          { binding: 0, resource: { buffer: midBuf } },
+          { binding: 1, resource: { buffer: paramsB } },
+          { binding: 2, resource: inView },
+          { binding: 3, resource: outView },
+          { binding: 4, resource: { buffer: dummy } }
+        ]});
+        const pb = enc.beginComputePass();
+        pb.setPipeline(pipePvB);
+        pb.setBindGroup(0, bgB);
+        pb.dispatchWorkgroups(Math.ceil(pw / 8), Math.ceil(ph / 8));
+        pb.end();
+      } else {
+        const bg = device.createBindGroup({ layout: layoutIn, entries: [
+          { binding: 0, resource: inView },
+          { binding: 1, resource: { buffer: paramsA } },
+          { binding: 2, resource: { buffer: tables } },
+          { binding: 3, resource: outView },
+          { binding: 4, resource: { buffer: dummy } }
+        ]});
+        const pass = enc.beginComputePass();
+        pass.setPipeline(pipePvA);
+        pass.setBindGroup(0, bg);
+        pass.dispatchWorkgroups(Math.ceil(pw / 8), Math.ceil(ph / 8));
+        pass.end();
+      }
+    });
   }
 
   // Process pass(es) only: writes the 8-bit frame to outBuf and outTex.
@@ -1011,7 +1351,8 @@ function createEngine(opt){
     enc.copyBufferToBuffer(coefBuf, 0, staging, 0, bytes);
     device.queue.submit([enc.finish()]);
     await staging.mapAsync(GPUMapMode.READ);
-    const all = new Float32Array(staging.getMappedRange());
+    // copy out of the mapped range so the arrays can move to the encode worker
+    const all = new Float32Array(staging.getMappedRange().slice(0));
     const yN = gm.totalY * 64, cN = gm.totalC * 64;
     const dct = {
       Yc: all.subarray(0, yN),
@@ -1021,7 +1362,7 @@ function createEngine(opt){
     };
     return {
       dct: dct,
-      release: function(){ try { staging.unmap(); staging.destroy(); } catch (e) {} }
+      release: function(){ try { staging.unmap(); } catch (e) {} try { staging.destroy(); } catch (e) {} }
     };
   }
 
@@ -1050,14 +1391,16 @@ function createEngine(opt){
       supported: typeof navigator !== 'undefined' && !!navigator.gpu,
       ready: state.ok, failed: state.failed, error: err || null,
       adapter: adapterInfo, dct: dctOk, dctError: dctOk ? null : (dctErr || null),
+      preview: pv ? pv.describe() : { resample: false, artifacts: false, error: null },
       mode: state.ok ? 'webgpu' : 'cpu'
     };
   }
 
   return {
     init: init, ok: function(){ return state.ok; },
-    // preview stays on the CPU core + JPEG path (E49); no GPU canvas
-    attachPreviewCanvas: function(){ return false; },
+    attachPreviewCanvas: attachPreviewCanvas,
+    preview: preview,
+    artifactsOk: function(){ return !!(pv && pv.artifactsOk()); },
     capture: capture, describe: describe,
     _process: runProcessOnly, _readPixels: readPixels
   };
@@ -1122,7 +1465,7 @@ const CYBER_LAYOUT = [['LIN', 0], ['ENC', 256], ['TONE', 4353], ['CF', 8450], ['
 if (root.LS2 && root.LS2.gpuTables) {
   const tables = makeTables(root.LS2.gpuTables, LS2_LAYOUT);
   root.LS2GPU = createEngine({
-    label: 'ls2-gpu', stages: 1, tables: tables, hdctO: 9892,
+    label: 'ls2-gpu', stages: 1, tables: tables, hdctO: 9892, core: root.LS2,
     procA: LS2_WGSL, defaultIso: 80, defaultMode: 'standard',
     fillA: fillLs2,
     dctGeom: function(w, h){
@@ -1134,7 +1477,7 @@ if (root.LS2 && root.LS2.gpuTables) {
 if (root.CYBER && root.CYBER.gpuTables) {
   const tables = makeTables(root.CYBER.gpuTables, CYBER_LAYOUT);
   root.CYBERGPU = createEngine({
-    label: 'cyber-gpu', stages: 2, tables: tables, hdctO: 10613,
+    label: 'cyber-gpu', stages: 2, tables: tables, hdctO: 10613, core: root.CYBER,
     procA: CYBER_A_WGSL, procB: CYBER_B_WGSL, defaultIso: 100, defaultMode: 'standard',
     fillA: fillCyberA, fillB: fillCyberB,
     dctGeom: function(){ return { mcuW: 16, mcuH: 8, cxs: 2, cys: 1 }; }

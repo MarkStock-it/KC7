@@ -63,8 +63,8 @@ Read in this order. They are the source of truth.
 | order | file | why |
 | --- | --- | --- |
 | 1 | `AGENTS.md` | project prompt and engineering rules (Part A + Part B). Note: the notebook file list in section 9 is out of date; the real notebook includes the LS2 and Cyber-shot files below. |
-| 2 | last 3 entries of `experiments/experiment-log.md` (E53, E54, E55) | current state, what was just built, what was measured, what is open. E55 is the last entry. |
-| 3 | `docs/architecture.md` | file map, the core contract, hosting, the change workflow (section "Checks after a core change"), and the E55 section at the end. |
+| 2 | last 3 entries of `experiments/experiment-log.md` (E56, E57, E58) | current state, what was just built, what was measured, what is open. E58 is the last entry. |
+| 3 | `docs/architecture.md` | file map, the core contract, hosting, the change workflow (section "Checks after a core change"), and the E58 section at the end. |
 | 4 | `docs/rendering-pipeline.md` | stages for F30, LS2, Cyber-shot, GPU paths, JPEG encoders. |
 | 5 | `docs/multi-camera-system.md` | camera registry, per-camera settings, limits, how to add a camera. |
 | 6 | `research/camera-profile-architecture.md` | the profile object contract (fields and rules for a new camera). |
@@ -85,8 +85,9 @@ prototype/
   f30-camera.html      page, CSS, UI script, F30 core + F30 WebGPU engine (both inline)
   ls2-core.js          Lumix LS2 core (process, encodeJPEG, profile, gpuTables)
   cybershot-core.js    Sony Cyber-shot core (process, encodeJPEG, profile, gpuTables)
-  compact-gpu.js       window.LS2GPU and window.CYBERGPU (capture only, shared WGSL harness)
-  sw.js                service worker; cache f30-camera-v25; shell lists the 3 JS files + icons
+  compact-gpu.js       window.LS2GPU and window.CYBERGPU (GPU capture) and window.KC7GPUPreview (GPU live preview + JPEG artifact shader), shared WGSL harness
+  encode-worker.js     capture Huffman encode worker (loads ls2/cybershot cores, compiles F30 core source sent by the page)
+  sw.js                service worker; cache f30-camera-v26; shell lists the 3 JS files + encode-worker.js + icons
   manifest.webmanifest, index.html, assets/, icons/
 site/
   worker.js            static host + debug store API /api/debug/{upload,list,meta,file,clear}
@@ -96,7 +97,7 @@ deploy.json            Sites manifest: entrypoint site/worker.js, assets prototy
 docs/                  architecture, rendering-pipeline, multi-camera-system,
                        validation-methodology, research-report, visual-report.html
 research/              image science per camera, iPhone capture capabilities, profile architecture
-experiments/           experiment-log.md (main, E0-E55), failed-approaches, measurement outputs,
+experiments/           experiment-log.md (main, E0-E58), failed-approaches, measurement outputs,
                        lab and lab_ls2 folders, screenshots
 tools/                 Node and Python check and measurement scripts (list below)
 reference/             local original camera files (read only)
@@ -125,17 +126,37 @@ Facts about the code you must keep true:
 - **Measured tables live in the cores.** GPU shaders read `gpuTables` from the
   core (`LIN, ENC, TONE, CF, HD, DL, HDCT`), so one set of numbers serves CPU
   and GPU. Never type a measured number into the shader file.
-- **Live preview** is CPU core + the camera's own JPEG encoder for all three
-  cameras (E49). The GPU engines are capture only. `variables.renderer` comes
-  from `livePerf` (cpu); `lastCapture.settings.renderer` is `webgpu` or `cpu`.
+- **Live preview** (E58): WebGPU for all three cameras when available:
+  video crop -> `copyExternalImageToTexture` -> box-average resample pass ->
+  camera process shader (`mainPreview`/`mainPreviewB`) -> optional JPEG
+  artifact shader (`fxWgsl`, Info sheet "Live preview" `#pvFxToggle`, default
+  on, `localStorage 'f30pvfx'`, `?jpegfx=0/1`) -> WebGPU canvas `#gpuView`
+  (`rgba8unorm`, storage binding). No `getImageData` on GPU frames. CPU
+  fallback (no `navigator.gpu`/no adapter): E49 CPU core + camera JPEG on the
+  2D `#view` canvas. `livePerf.preview` is `webgpu+jpegfx`, `webgpu` or
+  `cpu+jpeg`; debug `variables.preview` reads it; `variables.previewArtifacts`
+  is the toggle state. Each engine has its own GPU device, so `warmGpu` must
+  call `attachPreviewCanvas(gpuView)` on every camera switch (fixes blank
+  preview after returning to a warmed camera).
+- **Capture encode** (E58): GPU process + FDCT, then the DCT arrays (plain
+  `Float32Array` copies, not mapped ranges) transfer to
+  `prototype/encode-worker.js`, which runs the core `encodeJPEG` (Q set,
+  Huffman, DRI, EXIF, ICC) and transfers the JPEG back. No `Worker`, worker
+  script error or timeout -> main-thread `encodeJPEG` (`encodePath: 'main'`;
+  arrays are detached after transfer, so the pixel FDCT runs). Debug:
+  `lastCapture.settings.encodePath` (`worker`/`main`), `variables.worker
+  {supported, ready, failed, lastPath, lastMs, error}`. Cores' `encodeJPEG`
+  accepts `{width, height}` with `opts.dct` (no pixel buffer).
+- `variables.renderer` comes from `livePerf` (`webgpu`/`cpu`);
+  `lastCapture.settings.renderer` is `webgpu` or `cpu`.
 - **Debug upload** (preview host only): Info sheet block "Debug upload (test
   database)". Button `#dbgUploadToggle` ("Enable upload"). The page checks
   `GET ./api/debug/list` before it turns on, then stores the on-state in
   sessionStorage `f30dbgup`. When on, each capture POSTs multipart `file`
   (JPEG) + `meta` (JSON) to `./api/debug/upload`. Off by default.
 - **Service worker**: change `CACHE` in `prototype/sw.js` (now
-  `f30-camera-v25`) each time any shell file changes, and add any new shell
-  file to `SHELL`. The phone caches the page, so the user must reload the page
+  `f30-camera-v26`) each time any shell file changes, and add any new shell
+  file to `SHELL` (E58 adds `./encode-worker.js`). The phone caches the page, so the user must reload the page
   twice (or use a new `?rev=`) to get a new build.
 
 ## 5. How to work, step by step
@@ -174,14 +195,16 @@ Node checks (run from the project root):
 node --check prototype/ls2-core.js
 node --check prototype/cybershot-core.js
 node --check prototype/compact-gpu.js
+node --check prototype/encode-worker.js
 node --check site/worker.js
 node --check prototype/sw.js
-node tools/camera_profiles_check.js        # was 46/46 after E55
-node tools/ls2_core_check.js               # was 39/39
-node tools/cybershot_core_check.js         # was 54/54
-node tools/f30_core_check.js all           # F30 core
+node tools/camera_profiles_check.js        # was 58/58 after E58
+node tools/ls2_core_check.js               # was 42/42
+node tools/cybershot_core_check.js         # was 64/64
+node tools/f30_core_check.js all           # was 15/15
 node tools/f30_jpeg_check.js sums          # was 20/20
 node tools/ls2_jpeg_check.js sums          # was 20/20
+node tools/golden_image_check.js           # was 12/12
 ```
 
 For the inline page script: extract the script text and run `node --check`
@@ -195,6 +218,13 @@ python3 tools/f30_jpeg_verify.py basic
 python3 tools/f30_jpeg_verify.py refs 8
 python3 tools/ls2_jpeg_verify.py basic
 python3 tools/check_cyber_exif.py
+```
+
+Headless Chromium checks (need the WebGPU launch args below):
+
+```
+node tools/gpu_parity_check.js       # was 15/15 after E58 (noise off tolerance)
+node tools/preview_worker_check.js   # was 24/24 after E58 (preview, artifacts, worker, fallbacks)
 ```
 
 Playwright (not in the project; use the installed copy):
@@ -259,22 +289,34 @@ Debug store (preview host only, no key):
 - `reference/CATALOG.md` / `research/*reference-dataset.md`: when you add
   reference files.
 
-## 8. Current state at handover (end of 2026-12-27, after E55)
+## 8. Current state at handover (end of 2026-12-27, after E58)
 
 These are the last recorded facts. Recheck the ones your task depends on.
 
-- **FACT**: Node checks at E55: `camera_profiles_check.js` 46/46,
-  `ls2_core_check.js` 39/39, `cybershot_core_check.js` 54/54,
-  `ls2_jpeg_check.js sums` 20/20, `f30_jpeg_check.js sums` 20/20,
-  `node --check` on all scripts.
+- **FACT**: Node checks at E58: `camera_profiles_check.js` 58/58,
+  `ls2_core_check.js` 42/42, `cybershot_core_check.js` 64/64,
+  `f30_core_check.js all` 15/15, `f30_jpeg_check.js sums` 20/20,
+  `ls2_jpeg_check.js sums` 20/20, `golden_image_check.js` 12/12, Python
+  basic/EXIF checks PASS, `node --check` on all scripts and the inline page
+  script.
+- **FACT**: Chromium browser checks at E58: `tools/gpu_parity_check.js` 15/15
+  (noise off, mean abs diff 0-0.000109, max 0-2 codes, same Q set, bytes
+  0-183 apart) and `tools/preview_worker_check.js` 24/24 (GPU preview for all
+  three cameras with 0 `getImageData` calls, artifact shader on/off block
+  structure, worker capture `encodePath: worker`, all fallbacks valid).
 - **OBSERVATION** (Chromium 161 headless, Metal, WebGPU): the LS2 and
   Cyber-shot GPU engines match the CPU cores (mean abs diff 0-0.0002, max
   1-2 codes, same quantisation set), and cut the 2048x1536 process from
-  about 2.5-2.8 s to 66-70 ms on the computer. The JS Huffman encode
-  (about 1.0-1.4 s on the computer) is still on the CPU for all cameras.
-  Full UI flow with a fake stream gives `renderer: webgpu` for both cameras
-  and correct EXIF (Panasonic DMC-LS2 LS2 prototype 0220; SONY DSC-W80
-  Cyber-shot prototype 0221) and segment order.
+  about 2.5-2.8 s to 66-70 ms on the computer. Capture Huffman encode now
+  runs in `encode-worker.js` (about 103 ms for F30 on the computer); CPU
+  fallback stays on the main thread. Full UI flow with a fake stream gives
+  `renderer: webgpu` for all cameras and correct EXIF (FUJIFILM; Panasonic
+  DMC-LS2 LS2 prototype 0220; SONY DSC-W80 Cyber-shot prototype 0221).
+- **OBSERVATION** (Chromium 161 headless, fake stream, desktop): GPU preview
+  20-25 fps for all three cameras; E49 CPU + JPEG preview was 4-7 fps in
+  Chromium 1260 (different viewport, rough comparison). Artifact shader
+  on/off mean abs diff 1.53, horizontal 8-px block ratio 1.414 vs 1.297 off,
+  vertical 1.108 vs 0.783. No-WebGPU CPU fallback preview 6 fps.
 - **OBSERVATION** (real iPhone 17 Pro Max, E54, before E55): F30 capture used
   WebGPU (process 97 ms, encode 189 ms, total 350 ms; preview 13 fps). LS2 and
   Cyber-shot ran on the CPU core: LS2 total 1.7-2.4 s, Cyber-shot 1.7-6.2 s;
@@ -285,10 +327,10 @@ These are the last recorded facts. Recheck the ones your task depends on.
   real iPhone. It is only proven in headless Chromium on the computer. The
   next phone test must confirm `lastCapture.settings.renderer: webgpu`,
   `variables.gpu` is non-null for LS2/Cyber, correct EXIF and speed.
-- **OPEN LIMIT**: live preview is CPU core + JPEG for all cameras, so frame
-  rate on the phone did not change with E55. A GPU preview path would be new
-  work; check E49 for why preview was moved to the CPU/JPEG path before
-  touching it.
+- **OPEN LIMIT**: E58 (GPU preview, artifact shader, worker encode) has
+  NEVER been run on the real iPhone. Desktop Chromium only. Phone fps,
+  artifact look, worker time/memory and the canvas format warning
+  (`rgba8unorm` vs preferred `bgra8unorm`) are unverified on iOS Safari.
 - **OPEN LIMIT**: Save/share sheet outcome and the file after iOS Save are
   untested. Not yet captured on the phone: LS2 B&W, LS2 Sepia, LS2 Standard
   mode, Cyber-shot Sepia. No paired real-camera/iPhone scene exists for any
@@ -309,19 +351,25 @@ Hosting (recorded at E55, verify with `sites inspect`):
 - Last preview deploy: requestId `e55-gpu-ls2-cyber-preview-20261227-a`, state
   succeeded, published true. Hosted smoke test passed (both engines init,
   LS2 10197 B qset 0, Cyber-shot 7623 B qset 0).
-- Service worker cache: `f30-camera-v25`.
+- Service worker cache on the host: `f30-camera-v25` (E55 build). E58 local
+  cache is `f30-camera-v26`; not deployed yet.
 
 ## 9. Open next steps (pick with the user, do not do them all)
 
-1. Real-phone test of E55: ask the user to reload the preview (`?rev=e55`,
-   twice if the old cache stays), enable debug upload, take LS2 and
-   Cyber-shot shots at ISO low and high, plus one F30 shot. Read the store
-   with the debug workflow, log E56, clear the store.
-2. If the phone shows no speed gain: check `lastCapture.settings.renderer`
-   and `variables.gpu` first. If the GPU path failed, the page fell back to
-   CPU silently by design; the reason is in `gpu.describe()`.
-3. GPU live preview for all cameras (only if the user asks). Preview is
-   still the slow part on the phone.
+1. Deploy E58 preview only if the user asks, then real-phone test: reload
+   (`?rev=e58`, twice if the old cache stays), enable debug upload, take F30,
+   LS2 and Cyber-shot shots at ISO low and high. Check
+   `lastCapture.settings.renderer`, `encodePath` (`worker` expected),
+   `variables.preview` (`webgpu+jpegfx`; `webgpu` with the artifact toggle
+   off; `cpu+jpeg` if WebGPU preview failed), `variables.worker`, fps and
+   EXIF. Read the store with the debug workflow, log the entry, clear the
+   store.
+2. If a phone capture runs slow or the preview is blank: check `renderer`,
+   `encodePath`, `variables.worker.error`, `gpu.describe()` and
+   `lastCapture.settings.renderer`. Fallbacks to `cpu` or `main` are silent by
+   design.
+3. Real-phone checks still open from E54/E55: LS2 B&W/Sepia/Standard,
+   Cyber-shot Sepia, Save sheet outcome, preview fps and artifact look.
 4. Untested phone cases from E54 list (LS2 B&W/Sepia/Standard, Cyber Sepia,
    Save sheet).
 5. Accuracy work only with measured data (see `docs/validation-methodology.md`).
