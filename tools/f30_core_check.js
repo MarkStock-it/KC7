@@ -253,12 +253,24 @@ function toneGate() {
     html.includes('The table applies in full to all colours, saturated ones included') && !html.includes('Saturated colours keep their input lightness'));
 }
 
+function toneGain() {
+  console.log('TONE GAIN (measured Kodak table x GAIN 255 / 221.6; noise off, ISO 100)');
+  const g123 = run([123, 123, 123])[1], g208 = run([208, 208, 208])[1];
+  check('measured white step maps to 255 (GAIN 255 / 221.6)',
+    /const GAIN = 255 \/ 221\.6;/.test(html) && Math.abs(run([255, 255, 255])[1] - 255) < 0.01);
+  check('grey step r=0.19953 (input 123): measured 100.0 -> 115.0', Math.abs(g123 - 115.0) <= 0.6, g123.toFixed(1));
+  check('grey step r=0.63096 (input 208): measured 185.4 -> 213.0', Math.abs(g208 - 213.0) <= 0.6, g208.toFixed(1));
+  check('Info sheet says white step -> 255, not table used directly',
+    html.includes('with the white step mapped to 255 (gain 255 / 221.6)') && !html.includes('uses that table directly as its tone curve'));
+}
+
 const what = process.argv[2] || 'all';
 if (what === 'all' || what === 'ramp') ramp();
 if (what === 'all' || what === 'colour') colour();
 if (what === 'all' || what === 'shadow') shadow();
 if (what === 'all' || what === 'noise') noise();
 if (what === 'all' || what === 'gate') toneGate();
+if (what === 'all' || what === 'gain') toneGain();
 if (test.pass + test.fail > 0) {
   console.log('\nF30 CORE RESULT: ' + test.pass + ' passed, ' + test.fail + ' failed');
   process.exit(test.fail ? 1 : 0);
