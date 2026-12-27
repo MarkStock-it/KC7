@@ -256,6 +256,9 @@ fn mainCapture(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
   r = r * kT; g = g * kT; b = b * kT;
   if (P.gainsOn > 0.5) { r = r * P.gR; g = g * P.gG; b = b * P.gB; }
+  // --- hue-preserving highlight clip: scale all channels together above 1.0
+  let hiClip = max(r, max(g, b));
+  if (hiClip > 1.0) { let kClip = 1.0 / hiClip; r = r * kClip; g = g * kClip; b = b * kClip; }
   // --- encode to 8-bit codes
   let ri = clamp(i32(floor(r * 4096.0 + 0.5)), 0, 4096);
   let gi = clamp(i32(floor(g * 4096.0 + 0.5)), 0, 4096);
@@ -487,6 +490,9 @@ fn mainA(@builtin(global_invocation_id) gid: vec3<u32>) {
     g = ((g - P.pivot) * P.contrast + P.pivot) * P.gain;
     b = ((b - P.pivot) * P.contrast + P.pivot) * P.gain;
   }
+  // --- hue-preserving highlight clip: scale all channels together above 1.0
+  let hiClip = max(r, max(g, b));
+  if (hiClip > 1.0) { let kClip = 1.0 / hiClip; r = r * kClip; g = g * kClip; b = b * kClip; }
   let ri = clamp(i32(floor(r * 4096.0 + 0.5)), 0, 4096);
   let gi = clamp(i32(floor(g * 4096.0 + 0.5)), 0, 4096);
   let bi = clamp(i32(floor(b * 4096.0 + 0.5)), 0, 4096);

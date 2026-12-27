@@ -1694,6 +1694,10 @@ function process(img, opts){
     // --- the measured tone curve applies to all colours: saturated colours
     // get the same gain as neutral greys (no saturation gate).
     r *= kT; g *= kT; b *= kT;
+    // --- hue-preserving highlight clip: above linear 1.0 scale all three
+    // channels by the same factor instead of clipping them separately
+    const hiClip = Math.max(r, g, b);
+    if (hiClip > 1) { const kClip = 1 / hiClip; r *= kClip; g *= kClip; b *= kClip; }
     // --- encode to 8 bit
     let ri = Math.max(0, Math.min(4096, Math.round(r * 4096)));
     let gi = Math.max(0, Math.min(4096, Math.round(g * 4096)));
@@ -2370,6 +2374,9 @@ fn shade(px: i32, py: i32) -> vec3<f32> {
   }
   // the measured tone curve applies to all colours (no saturation gate)
   r = r * kT; g = g * kT; b = b * kT;
+  // --- hue-preserving highlight clip: scale all channels together above 1.0
+  let hiClip = max(r, max(g, b));
+  if (hiClip > 1.0) { let kClip = 1.0 / hiClip; r = r * kClip; g = g * kClip; b = b * kClip; }
   // --- encode to 8-bit codes (sRGB ENC table)
   var ro = tab[ENC_O + clamp(i32(floor(r * 4096.0 + 0.5)), 0, 4096)];
   var go = tab[ENC_O + clamp(i32(floor(g * 4096.0 + 0.5)), 0, 4096)];

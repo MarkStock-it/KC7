@@ -11,8 +11,11 @@
  *   node tools/cybershot_core_check.js jpeg    encoder layout and tables
  */
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const { CYBER } = require(path.join(__dirname, '..', 'prototype/cybershot-core.js'));
+const cyberSrc = fs.readFileSync(path.join(__dirname, '..', 'prototype/cybershot-core.js'), 'utf8');
+const gpuSrc = fs.readFileSync(path.join(__dirname, '..', 'prototype/compact-gpu.js'), 'utf8');
 
 function flat(rgb, w, h) {
   w = w || 16; h = h || 16;
@@ -95,9 +98,11 @@ function tone() {
   }
   check('grey strip output follows the measured table (max miss <= 4 codes)', maxMiss <= 4,
     'mean miss ' + (sumMiss / n).toFixed(2) + ', max ' + maxMiss.toFixed(2) + line);
-  check('white input clips to 255 at the centre', (() => {
+  // Hue-preserving highlight clip: white keeps the small blue WB gain (B 1.009),
+  // so the ceiling is 254, 254, 255 instead of a flat 255, 255, 255.
+  check('white input reaches the highlight ceiling at the centre (254-255, keeps the WB tint)', (() => {
     const im = flat([255, 255, 255], 64, 64); CYBER.process(im, { iso: 100, strength: 1, noise: false, mode: 'standard' });
-    const p = (32 * 64 + 32) * 4; return im.data[p] === 255 && im.data[p + 1] === 255 && im.data[p + 2] === 255;
+    const p = (32 * 64 + 32) * 4; return im.data[p] >= 254 && im.data[p + 1] >= 254 && im.data[p + 2] === 255 && im.data[p + 2] >= im.data[p];
   })());
   // steep S-curve: measured slope high in mids (code 137->196 for +25 % reflectance)
   const a = run([137, 137, 137])[1], b = run([169, 169, 169])[1];
@@ -352,11 +357,28 @@ function jpeg() {
   check('portrait saves with the same 4:2:2 layout (portrait sampling was not in the originals: ASSUMPTION)', jp.mode === '422' && jp.data[jp.data.length - 2] === 0xFF && jp.data[jp.data.length - 1] === 0xD9);
 }
 
+function highlightClip() {
+  console.log('HIGHLIGHT CLIP (hue-preserving scale above linear 1.0; noise off, ISO 100, Standard)');
+  const cases = [
+    [[240, 245, 255], [237.9, 242.7, 250.2]],
+    [[240, 220, 255], [245.9, 235.7, 251.0]],
+  ];
+  for (const [rgb, want] of cases) {
+    const out = run(rgb);
+    const dh = Math.abs(dhue(lch(out)[2], lch(rgb)[2]));
+    check('bright ' + rgb.join(',') + ' keeps hue when a channel clips', dh <= 8 && out.every((v, k) => Math.abs(v - want[k]) <= 1.2),
+      'out ' + out.map(v => v.toFixed(1)).join(',') + ', dh ' + dh.toFixed(2) + '°');
+  }
+  check('Cyber-shot CPU and WGSL scale all channels together',
+    /const hiClip = Math\.max\(r, g, b\);/.test(cyberSrc) && /hue-preserving highlight clip/.test(gpuSrc));
+}
+
 const mode = process.argv[2] || 'all';
 if (mode === 'all' || mode === 'tone') tone();
 if (mode === 'all' || mode === 'colour') colour();
 if (mode === 'all' || mode === 'noise') noise();
 if (mode === 'all' || mode === 'detail') detail();
 if (mode === 'all' || mode === 'jpeg') jpeg();
+if (mode === 'all' || mode === 'clip') highlightClip();
 console.log('\nRESULT: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

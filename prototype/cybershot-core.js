@@ -402,6 +402,10 @@ function cyberProcess(img, opts){
         g = ((g - pivot) * contrast + pivot) * gain;
         b = ((b - pivot) * contrast + pivot) * gain;
       }
+      // hue-preserving highlight clip: above linear 1.0 scale all three
+      // channels by the same factor instead of clipping them separately
+      const hiClip = Math.max(r, g, b);
+      if (hiClip > 1) { const kClip = 1 / hiClip; r *= kClip; g *= kClip; b *= kClip; }
       let ri = Math.max(0, Math.min(4096, Math.round(r * 4096)));
       let gi = Math.max(0, Math.min(4096, Math.round(g * 4096)));
       let bi = Math.max(0, Math.min(4096, Math.round(b * 4096)));

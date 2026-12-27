@@ -264,6 +264,22 @@ function toneGain() {
     html.includes('with the white step mapped to 255 (gain 255 / 221.6)') && !html.includes('uses that table directly as its tone curve'));
 }
 
+function highlightClip() {
+  console.log('HIGHLIGHT CLIP (hue-preserving scale above linear 1.0; noise off, ISO 100)');
+  const cases = [
+    [[230, 245, 254], [231, 246, 255]],
+    [[230, 247, 254], [231, 248, 255]],
+  ];
+  for (const [rgb, want] of cases) {
+    const out = run(rgb, { noise: false, iso: 100 });
+    const dh = dhue(lch(srgbToLab(out)).h, lch(srgbToLab(rgb)).h);
+    check('bright ' + rgb.join(',') + ' keeps hue when B clips', Math.abs(dh) <= 0.5 && out.every((v, k) => Math.abs(v - want[k]) <= 1.0),
+      'out ' + out.map(v => Math.round(v)).join(',') + ', dh ' + dh.toFixed(2) + '°');
+  }
+  check('F30 CPU and WGSL scale all channels together',
+    /hue-preserving highlight clip/.test(html) && /if \(hiClip > 1\)/.test(html) && /if \(hiClip > 1\.0\)/.test(html));
+}
+
 const what = process.argv[2] || 'all';
 if (what === 'all' || what === 'ramp') ramp();
 if (what === 'all' || what === 'colour') colour();
@@ -271,6 +287,7 @@ if (what === 'all' || what === 'shadow') shadow();
 if (what === 'all' || what === 'noise') noise();
 if (what === 'all' || what === 'gate') toneGate();
 if (what === 'all' || what === 'gain') toneGain();
+if (what === 'all' || what === 'clip') highlightClip();
 if (test.pass + test.fail > 0) {
   console.log('\nF30 CORE RESULT: ' + test.pass + ' passed, ' + test.fail + ' failed');
   process.exit(test.fail ? 1 : 0);

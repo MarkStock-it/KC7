@@ -10,8 +10,11 @@
  *   node tools/ls2_core_check.js jpeg       encoder layout and options
  */
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const { LS2 } = require(path.join(__dirname, '..', 'prototype/ls2-core.js'));
+const ls2Src = fs.readFileSync(path.join(__dirname, '..', 'prototype/ls2-core.js'), 'utf8');
+const gpuSrc = fs.readFileSync(path.join(__dirname, '..', 'prototype/compact-gpu.js'), 'utf8');
 
 const KODAK_R = [1.0, 0.79433, 0.63096, 0.50119, 0.39811, 0.31623, 0.25119, 0.19953, 0.15849, 0.12589,
   0.1, 0.07943, 0.0631, 0.05012, 0.03981, 0.03162, 0.02512, 0.01995, 0.01585, 0.01259];
@@ -311,12 +314,29 @@ function timing(){
   check('2048x1536 process under 4000 ms', tp < 4000, tp + ' ms');
 }
 
+function highlightClip(){
+  console.log('HIGHLIGHT CLIP (hue-preserving scale above linear 1.0; noise off, ISO 80)');
+  const g = (v, mode) => run([v, v, v], { mode: mode });
+  const cool250 = g(250, 'cool'), cool150 = g(150, 'cool');
+  const warm250 = g(250, 'warm'), warm150 = g(150, 'warm');
+  const hue = (rgb) => lch(toLab(rgb)).h;
+  const coolShift = Math.abs(dhue(hue(cool250), hue(cool150)));
+  const warmShift = Math.abs(dhue(hue(warm250), hue(warm150)));
+  check('Cool white 250 keeps the Cool hue (vs Cool 150)', coolShift <= 1.0 && cool250.every((v, k) => Math.abs(v - [195, 219, 255][k]) <= 1.5),
+    'hue gap ' + coolShift.toFixed(2) + '°, out ' + cool250.map(v => v.toFixed(0)).join(','));
+  check('Warm white 250 keeps the Warm hue (vs Warm 150)', warmShift <= 1.0 && warm250.every((v, k) => Math.abs(v - [255, 233, 197][k]) <= 1.5),
+    'hue gap ' + warmShift.toFixed(2) + '°, out ' + warm250.map(v => v.toFixed(0)).join(','));
+  check('LS2 CPU and WGSL scale all channels together',
+    /const hiClip = Math\.max\(r, g, b\);/.test(ls2Src) && /hue-preserving highlight clip/.test(gpuSrc));
+}
+
 const what = process.argv[2] || 'all';
 if (what === 'all' || what === 'tone') tone();
 if (what === 'all' || what === 'colour') colour();
 if (what === 'all' || what === 'noise') noise();
 if (what === 'all' || what === 'detail') detail();
 if (what === 'all' || what === 'jpeg') jpeg();
+if (what === 'all' || what === 'clip') highlightClip();
 if (what === 'all') timing();
 console.log('\nLS2 CORE RESULT: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

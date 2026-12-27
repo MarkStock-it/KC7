@@ -339,6 +339,10 @@ function ls2Process(img, opts){
       r *= kT; g *= kT; b *= kT;
       // Cool / Warm colour effect: measured linear-light channel gains
       if (gains) { r *= gains[0]; g *= gains[1]; b *= gains[2]; }
+      // hue-preserving highlight clip: above linear 1.0 scale all three
+      // channels by the same factor instead of clipping them separately
+      const hiClip = Math.max(r, g, b);
+      if (hiClip > 1) { const kClip = 1 / hiClip; r *= kClip; g *= kClip; b *= kClip; }
       let ri = Math.max(0, Math.min(4096, Math.round(r * 4096)));
       let gi = Math.max(0, Math.min(4096, Math.round(g * 4096)));
       let bi = Math.max(0, Math.min(4096, Math.round(b * 4096)));

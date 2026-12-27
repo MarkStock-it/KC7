@@ -56,7 +56,8 @@ its own file and is not read by the F30 core. Details:
 ## LS2 profile in one page
 
 - **Tone**: Kodak table measured on `LS2hMULTI2560F` (white step 224.5 ->
-  255), shadow power 1.03 to zero, hard clip. No shadow tint (LS2 daylight
+  255), shadow power 1.03 to zero, hard clip; Cool/Warm gains then a
+  hue-preserving highlight clip (E56). No shadow tint (LS2 daylight
   neutrals are near neutral, unlike the F30 blue shadow lift).
 - **Colour**: Lab LCh hue bands fitted on two LS2 charts (reds +20 % +4°,
   orange +13 % +3°, foliage +35 % -8.8°, cyan +16 % +18°, bluish green

@@ -139,6 +139,11 @@ check('page loads separate core modules', html.includes('<script src="./ls2-core
 check('page loads the shared GPU capture module', html.includes('<script src="./compact-gpu.js"></script>'));
 check('service worker caches ls2-core.js, cybershot-core.js and compact-gpu.js', /ls2-core\.js/.test(sw) && /cybershot-core\.js/.test(sw) && /compact-gpu\.js/.test(sw) && /CACHE = 'f30-camera-v\d+'/.test(sw));
 const gpuJs = fs.readFileSync(path.join(ROOT, 'prototype/compact-gpu.js'), 'utf8');
+check('CPU cores and WGSL shaders use the hue-preserving highlight clip',
+  (html.match(/hue-preserving highlight clip/g) || []).length >= 2 &&
+  (gpuJs.match(/hue-preserving highlight clip/g) || []).length >= 2 &&
+  /if \(hiClip > 1\)/.test(fs.readFileSync(path.join(ROOT, 'prototype/ls2-core.js'), 'utf8')) &&
+  /if \(hiClip > 1\)/.test(fs.readFileSync(path.join(ROOT, 'prototype/cybershot-core.js'), 'utf8')));
 check('LS2 and Cyber-shot cores export GPU tables (same measured arrays)',
   !!(LS2.gpuTables && LS2.gpuTables.TONE && LS2.gpuTables.HDCT && LS2.gpuTables.LIN && LS2.gpuTables.ENC && LS2.gpuTables.CF && LS2.gpuTables.HD) &&
   !!(CYBER.gpuTables && CYBER.gpuTables.TONE && CYBER.gpuTables.HDCT && CYBER.gpuTables.LIN && CYBER.gpuTables.ENC && CYBER.gpuTables.CF && CYBER.gpuTables.HD && CYBER.gpuTables.DL));
