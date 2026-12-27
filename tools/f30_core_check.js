@@ -223,8 +223,43 @@ function noise() {
   }
 }
 
+/* ---------- pass/fail checks (Phase 2) ---------- */
+const test = { pass: 0, fail: 0 };
+function check(name, cond, detail) {
+  if (cond) { test.pass++; console.log('  OK   ' + name + (detail ? ' — ' + detail : '')); }
+  else { test.fail++; console.log('  FAIL ' + name + (detail ? ' — ' + detail : '')); }
+}
+
+function toneGate() {
+  console.log('TONE CURVE GATE (saturated colours use the full tone curve; noise off, ISO 100)');
+  const lstar = rgb => srgbToLab(rgb)[0];
+  const cases = [
+    ['dark skin', [115, 82, 68], 30.9, 32.0],
+    ['red', [175, 54, 60], 35.6, 36.5],
+    ['foliage', [87, 108, 67], 37.6, 38.5],
+    ['blue sky', [98, 122, 157], 47.0, 48.0],
+    ['light skin', [194, 150, 130], 65.8, 66.5],
+  ];
+  for (const [name, rgb, want, lim] of cases) {
+    const out = run(rgb, { noise: false, iso: 100 });
+    const L = lstar(out);
+    check(name + ' uses the tone curve: L* ' + lstar(rgb).toFixed(1) + ' -> ' + L.toFixed(1), Math.abs(L - want) <= 0.6 && L <= lim,
+      'out ' + out.map(v => Math.round(v)).join(','));
+  }
+  check('neutral grey is unchanged by the gate removal', Math.abs(run([122, 122, 121])[1] - 113) < 0.6);
+  check('F30 core and WGSL have no saturation gate',
+    !/sat\s*>\s*0\.2/.test(html) && /r \*= kT; g \*= kT; b \*= kT;/.test(html) && /r = r \* kT; g = g \* kT; b = b \* kT;/.test(html));
+  check('Info sheet describes the tone curve for all colours',
+    html.includes('The table applies in full to all colours, saturated ones included') && !html.includes('Saturated colours keep their input lightness'));
+}
+
 const what = process.argv[2] || 'all';
 if (what === 'all' || what === 'ramp') ramp();
 if (what === 'all' || what === 'colour') colour();
 if (what === 'all' || what === 'shadow') shadow();
 if (what === 'all' || what === 'noise') noise();
+if (what === 'all' || what === 'gate') toneGate();
+if (test.pass + test.fail > 0) {
+  console.log('\nF30 CORE RESULT: ' + test.pass + ' passed, ' + test.fail + ' failed');
+  process.exit(test.fail ? 1 : 0);
+}
