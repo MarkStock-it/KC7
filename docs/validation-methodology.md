@@ -68,3 +68,19 @@ wrong is not a win.
 - Do not fit to a print or chart artefact (dark Q-60 magenta cast, chart
   exposure, light gradient along the strip).
 - Record what failed as well as what passed.
+
+
+## 2026-12-27: golden-image tests (Phase 2)
+
+- `tools/golden_image_check.js` compares four fixed synthetic images for each
+  core (F30 ISO 100, LS2 ISO 80 Standard, Cyber-shot ISO 100 Standard; noise
+  off, look strength 1) against `tools/golden_images.json` byte for byte (raw
+  RGB, tolerance 0).
+- Images: **grey ramp** (256x8, neutral 0-255), **colour chart** (144x96, the
+  24 published ColorChecker sRGB patches in 24x24 blocks), **skin** (96x64,
+  dark skin, dark-to-light gradient, light skin) and **foliage** (96x64,
+  foliage, foliage-to-green gradient, green).
+- The golden file is only rebuilt for an approved rendering change:
+  `node tools/golden_image_check.js --update`. A failing check prints the
+  changed value count, the largest code difference and the first differing
+  pixel.

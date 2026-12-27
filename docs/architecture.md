@@ -102,6 +102,7 @@ Photo-file path: picked file -> decode -> same crop and pipeline.
 | --- | --- |
 | `f30_core_check.js` | runs the extracted page core in Node on synthetic grey ramp, ColorChecker patches, dark neutrals and noise fields; compares with the measured F30 targets (`all`, plus single checks) |
 | `f30_jpeg_check.js` | checks the 20 embedded quantisation sets against the measured sums; `raw` mode dumps header fields |
+| `golden_image_check.js` | compares raw output of F30, LS2 and Cyber-shot cores on four fixed images (grey ramp, colour chart, skin, foliage) with `golden_images.json`; `--update` rebuilds the golden file only for approved changes |
 | `f30_jpeg_verify.py` | encodes synthetic images with the page encoder and checks the files with Pillow (size, layers, DQT, DRI, decode, PSNR, MAD); `refs 8` re-encodes decoded F30 files and compares the table choice |
 | `f30_render.js` | runs the page core from Node on raw RGB files; subcommands `map`, `blurprobe` |
 | `f30_noise_roundtrip.py` | measures flat-patch sigma before and after the F30 JPEG and compares with the F30 mini-chart noise targets |
@@ -126,7 +127,7 @@ checked at `?rev=<n>` to avoid a cached copy.
 #### 5. Checks after a core change
 
 1. Inline `node --check` on the page script.
-2. `node tools/f30_core_check.js all`.
+2. `node tools/f30_core_check.js all`, `node tools/golden_image_check.js`.
 3. `node tools/f30_jpeg_check.js sums`.
 4. `python3 tools/f30_jpeg_verify.py basic` (and `refs 8` when the encoder
    header changes).

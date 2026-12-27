@@ -1967,3 +1967,62 @@ in E51.
   noise values differ from `Math.random` (same distribution). `variables.gpu`
   was null in the E54 LS2/Cyber-shot records because those cameras had no
   engine; the registry now attaches one, to be confirmed on the phone.
+
+
+## 2026-12-27 E56: Phase 2 fixes — tone gate, GAIN wording, hue-preserving clip, EXIF emulation label, golden images
+
+- **FACT (code)**: the F30 tone curve now applies to all colours. Removed the
+  saturation gate from the CPU `process()` and from the WGSL `shade()`
+  function. The Info sheet no longer says saturated colours keep their input
+  L*.
+- **OBSERVATION** (F30, noise off, ISO 100, flat patches): dark skin
+  [115,82,68] L* 38.0 -> 30.9 (out 100,64,49); red [175,54,60] 41.3 -> 35.6;
+  foliage [87,108,67] 43.0 -> 37.6; blue sky [98,122,157] 50.6 -> 47.0;
+  light skin 65.7 -> 65.8; neutral 5 stays 113,113,112; white [243,243,242]
+  stays 245,245,244. Trade-off: the measured charts show F30 colour patches
+  at or above the reference L*; the tables-pure curve darkens them. Accepted
+  with the gate removal; record in `docs/rendering-pipeline.md`.
+- **FACT**: F30 `GAIN = 255 / 221.6` stays (white step 221.6 -> 255). The
+  Info sheet and pipeline doc now say "white step mapped to 255 (gain
+  255 / 221.6)" instead of "uses that table directly". Tests pin the
+  mapping: grey 123 -> 115.0 (measured table 100.0), grey 208 -> 213.0
+  (measured 185.4), white 255 -> 255.
+- **FACT**: highlight clipping is hue-preserving in the F30, LS2 and
+  Cyber-shot CPU cores and WGSL shaders. If any channel is above linear 1.0,
+  all three channels scale by 1/max before sRGB encode; channels are no
+  longer clipped one by one.
+- **OBSERVATION** (clip fix, noise off):
+  - F30 [230,245,254] -> [231,246,255], hue shift vs input 0.00 deg (before
+    -3.49 deg); [230,247,254] -> [231,248,255], 0.00 deg (before -3.95 deg).
+  - LS2 Cool white 250 -> [195,219,255], hue gap 0.45 deg to Cool 150
+    (before 42 deg); Warm white 250 -> [255,233,197], gap 0.52 deg to Warm
+    150 (before 13.9 deg).
+  - Cyber-shot Standard [240,245,255] -> [237.9,242.7,250.2], hue shift
+    5.18 deg (before 22.85 deg); white [255,255,255] now lands at
+    [254,254,255] at the centre, keeping the small blue WB gain (1.009)
+    instead of a flat 255. The check was updated for this intended result.
+  - **OBSERVATION** (desktop Chromium, WebGPU adapter apple metal-3, noise
+    off): GPU capture vs CPU process, 512x384 busy image: F30 max diff 1
+    (9 values), LS2 max 2 (16 values), Cyber-shot max 21 (5 pixels, the old
+    corner-region outliers). Flat clipping patches match exactly for all
+    three cores (F30 bright, F30 white, LS2 Cool/Warm white, Cyber
+    bright/white). No page errors.
+- **FACT**: EXIF Software now labels an emulation in all three cores and
+  profiles: "KC7 emulation - F30 prototype", "KC7 emulation - LS2
+  prototype", "KC7 emulation - Cyber-shot prototype". Make and Model are
+  unchanged. Pillow reads the new Software tag from all three encoded
+  files. Info sheet, pipeline doc, research notes and Python verifiers are
+  updated; older log entries keep the old strings as historical records.
+- **FACT**: golden-image tests added: `tools/golden_image_check.js` and
+  `tools/golden_images.json` (17 KB). Four fixed images (grey ramp 256x8,
+  colour chart 144x96, skin 96x64, foliage 96x64) for F30, LS2 and
+  Cyber-shot, noise off, exact raw RGB compare. `--update` rebuilds the
+  golden file for approved changes. 12/12 pass.
+- **OBSERVATION** (checks on this computer): `f30_core_check.js all` 15/15,
+  `f30_jpeg_check.js sums` 20/20, `ls2_core_check.js` 42/42,
+  `cybershot_core_check.js` 57/57, `camera_profiles_check.js` 49/49,
+  `golden_image_check.js` 12/12.
+- **UNRESOLVED LIMITATION**: not tested on a real iPhone (no phone
+  connected). Cyber-shot Vivid curve not changed: waiting for approval.
+  Preview pipeline (known issue 5 / Phase 3) is not changed: preview still
+  runs the CPU core plus JPEG encode and decode on the main thread.
