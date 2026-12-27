@@ -1,1 +1,39 @@
-<<experiments/noise_estimator_audit.txt>>
+Known added Gaussian noise sigma = 2.0
+Both estimators use 32 px blocks, bin 64-128, flattest 20 %
+case                                                      std_est  lap_est blocks
+flat field 100 + noise                                       1.95     1.93   1024
+gradient 0..255 + noise (not pure flat)                      2.13     1.91    352
+flat + texture amp 0.5, no noise                             0.25     0.22   1024
+flat + texture amp 1.0, no noise                             0.50     0.45   1024
+flat + texture amp 2.0, no noise                             1.00     0.89   1024
+flat + texture amp 4.0, no noise                             2.00     1.79   1024
+flat + texture amp 1.0 + noise                               2.01     1.97   1024
+flat + noise, then unsharp mask (0.7, r=1)                   3.10     3.22   1024
+
+Clipping near white (bin 224-256):
+  mean 252, true sigma 3.0, clipped at 255: std_est 2.53, lap_est 2.50
+  mean 240, true sigma 8.0, clipped at 255: std_est 7.58, lap_est 7.50
+
+Block size test (flat 100 + noise 2.0):
+  block   8 px: std_est 1.75, lap_est 1.62, blocks 16384
+  block  16 px: std_est 1.88, lap_est 1.84, blocks 4096
+  block  32 px: std_est 1.94, lap_est 1.92, blocks 1024
+  block  64 px: std_est 1.98, lap_est 1.97, blocks 256
+  block 128 px: std_est 1.99, lap_est 1.99, blocks 64
+
+Sample count test (flat 100 + noise 2.0):
+  image  256 x 256 : std_est 1.93, blocks 64
+  image  512 x 512 : std_est 1.94, blocks 256
+  image 1024 x 1024: std_est 1.94, blocks 1024
+  image 2048 x 2048: std_est 1.94, blocks 4096
+
+Selection test: half flat+noise, half texture amp 2 (no noise):
+  std_est 1.00, lap_est 0.89
+
+Selection test: NO flat block (90 % noise + texture amp 1, 10 % texture amp 4):
+  std_est 2.00 (texture reported as noise; true noise 2.0)
+
+Chroma proxy: grey + small luma noise, std of R-G and B-G:
+  before JPEG: 1.47
+  after JPEG 4:2:2 q90: 0.10
+  after JPEG 4:2:0 q90: 0.00

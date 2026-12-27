@@ -1,1 +1,19 @@
-<<prototype/manifest.webmanifest>>
+{
+  "name": "F30 + LS2 + Cyber-shot Camera — digicam prototype",
+  "short_name": "F30 + LS2 + Cyber",
+  "description": "FinePix F30, Lumix DMC-LS2 and Sony Cyber-shot rendering prototype cameras. All processing runs on the device and the app works offline.",
+  "id": "./f30-camera.html",
+  "start_url": "./f30-camera.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen", "minimal-ui"],
+  "orientation": "landscape",
+  "background_color": "#111110",
+  "theme_color": "#141413",
+  "categories": ["photo", "graphics"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

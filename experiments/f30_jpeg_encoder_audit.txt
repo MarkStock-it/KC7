@@ -1,1 +1,151 @@
-PLACEHOLDER_F30_JPEG_ENCODER_AUDIT
+F30 JPEG encoder: measurements, prototype encoder and checks
+===========================================================
+Date: 2026-12-25
+Prototype revision: page rev -l (F30.encodeJPEG, F30.Q)
+Tools: tools/f30_jpeg_check.js (Node 24 core harness), tools/f30_jpeg_verify.py
+(Pillow decode and structure check), experiments/f30_jpeg_encoder_audit.txt.
+
+1. What the 25 reference F30 files contain (FACT, marker parse + Pillow)
+-----------------------------------------------------------------------
+- Baseline JPEG, 8-bit, 3 components, no progressive mode.
+- DHT: four tables (DC 0, AC 0, DC 1, AC 1), 418-byte DHT segment. Counts
+  and values are identical to the standard JPEG Annex K Huffman tables in
+  every file checked (ir_MULTI2848F, pb_01, pb_30).
+- DRI: restart interval 4 MCUs in 20 of 25 files. No DRI in pb_01, pb_16,
+  pb_26, pb_28, pb_32 (5 files). No DRI value other than 4 was seen.
+- Landscape 2848x2136 (20 files): Y sampling 2x1, Cb/Cr 1x1 = 4:2:2; DQT tables
+  0 (Y), 1 (Cb), 2 (Cr); SOF0 quant-table ids 0, 1, 2; SOS Huffman ids
+  0x00, 0x11, 0x11. In all 20 files table 2 has the same values as table 1.
+- Portrait 2136x2848 (5 files, no Orientation tag): Y sampling 2x2, Cb/Cr
+  1x1 = 4:2:0; DQT tables 0 (Y) and 1 only; SOF0 ids 0, 1, 1; SOS 0x00, 0x11,
+  0x11.
+- Quantisation tables are chosen per image: 20 different luma tables and 11
+  different chroma tables over 25 files, forming 20 distinct (luma, chroma)
+  pairs. Luma sum 68 to 446, chroma sum 67 to 668.
+- File sizes: the 24 Fine files are 2.83-3.25 MB at 6.08 MP = 3.72-4.27 bits
+  per pixel. MULTI2848N (Normal) is 1.48 MB with the coarsest set (446/668).
+- Table choice vs scene detail: correlation of log mean |Laplacian| of the
+  decoded luma with the luma table sum is only 0.67 over 24 files, so scene
+  detail alone does not predict the camera's table choice.
+
+2. What the prototype now does (code: prototype/f30-camera.html, F30.encodeJPEG)
+--------------------------------------------------------------------------------
+- F30_Q: the 20 measured (luma, chroma) table pairs in zigzag order, finest
+  first. Embedded directly from the file DQT segments. A check of all 40
+  sums (tools/f30_jpeg_check.js sums) matches the measured sums.
+- Encoder: JFIF 1.01, DQT (2 tables portrait, 3 tables landscape with 2 = 1),
+  DRI 4, SOF0, the four standard Huffman tables, SOS, then one scan.
+  RGB -> YCbCr full range; chroma from box averages of 2x1 (4:2:2) or 2x2
+  (4:2:0) pixels; 8x8 FDCT; quantise; DC difference + AC run-length with
+  the standard Huffman codes; 0xFF byte stuffing; restart marker every 4 MCUs.
+- Table choice: the finest set whose estimated file stays within 4.2 bits per
+  pixel (HYPOTHESIS: the camera picks the finest library set that fits a
+  size target). For images of 600 MCUs or more the choice cost is counted on
+  every 4th MCU (AC); DC bits are counted on every MCU so the estimate stays
+  unbiased. The final scan always encodes every MCU.
+- Output: { data (Uint8Array), qset, sets, mode, width, height, bytes, sumY,
+  sumC, dri, stride }. The page makes a Blob from data. The result title shows
+  the set and sums; the filename is unchanged
+  (f30_proto_iso<ISO>_look<look>_<timestamp>.jpg).
+
+3. Basic check: synthetic images through F30.encodeJPEG, decoded with Pillow
+------------------------------------------------------------------------------
+python3 tools/f30_jpeg_verify.py basic  -> BASIC: PASS (exit 0)
+Checked per image: size, layer sampling (422 landscape / 420 portrait), DQT
+equal to the library set in natural order (Pillow), DRI, decode PSNR.
+
+  image              size       set  Q sum    mode DRI  bytes   bpp   PSNR   MAD   ms
+  smooth 333x221     333x221    1/20 68/67    422  4    19716   2.14  33.29  1.17  27
+  texture 256x256    256x256    20/20 446/668 422  4    74333   9.07  20.23 19.36 129
+  flat 64x48         64x48      1/20 68/67    422  4      778   2.03  39.46  0.42   5
+  portrait 240x320   240x320    1/20 68/67    420  4    12403   1.29  40.56  0.74  21
+  smooth, forced set 5 333x221  5/20 85/118   422  4    18553   2.02  33.28  1.18  20
+- 333x221 is not a multiple of 16: edge padding and odd dimensions decode
+  correctly (Pillow reads the full frame, MAD 1.17).
+- texture is random noise: 4.2 bpp cannot be met by any library set, so the
+  encoder falls back to the coarsest set (20) and reports 9.07 bpp. Budget
+  overflow on incompressible input is the expected limit of the rule.
+- MAD 0.42-0.74 code on flat/portrait is quantisation at the finest set plus
+  4:2:2/4:2:0 chroma. The 333x221 image has pure saturated colour bars, so its
+  MAD 1.17 is mostly chroma subsampling at colour edges.
+
+4. Table-choice check on decoded F30 reference photos (native size)
+-------------------------------------------------------------------
+Input = the reference file's own decoded RGB (already JPEG once), then the
+page encoder. Because the input is second-generation, it is easier to code
+than the camera's original data, so the encoder tends to choose a finer set
+than the camera did. This bias is a limit of the check, not a measured
+camera property.
+
+  file             camera set (Y/C sum)  encoder set (Y/C sum)  bytes     bpp   camera file  ms
+  ir_MULTI2848F     4 ( 83/118)           3 ( 80/118)          3066519   4.03  3039280 B  1124
+  pb_16             6 ( 89/118)           1 ( 68/ 67)          3189247   4.19  2875134 B   783
+  pb_15             7 (100/118)           7 (100/118)          3159775   4.16  3155927 B  1526
+  ir_SLI0100       10 (127/172)           8 (115/170)          3188696   4.19  3081937 B  1633
+  pb_08            13 (138/172)           9 (123/171)          3195592   4.20  3119597 B  1690
+  pb_30            15 (144/223)           9 (123/171)          3147576   4.14  3026349 B  1721
+  pb_04            17 (189/279)          16 (172/277)          3173473   4.17  3128512 B  2366
+  ir_FAR2848       19 (300/444)          20 (446/668)          2894366   3.81  3249118 B  2697
+- Mean |set difference| = 2.5 sets; 5 of 8 within 2 sets; 4 of 8 within 1 set.
+- Output sizes 3.81-4.20 bpp against the camera files 3.78-4.27 bpp.
+- Chosen set with stride 1 (full cost scan) and stride 4 (default) is the
+  same for all 8 files. pb_08 was the case that exposed a bias: with the
+  first stride version (no DC on skipped MCUs) it chose set 13 instead of 9;
+  after counting DC on every MCU it returns to set 9 with the same 3,195,592
+  bytes as the full scan.
+- Not shown here: whether the camera really uses a size budget; a
+  first-generation input (raw sensor data before JPEG) does not exist for the
+  F30, so the camera's rule cannot be separated from generational effects
+  with these files (OPEN LIMIT).
+
+5. Prototype capture path end to end (Node 24, desktop, not the iPhone)
+-----------------------------------------------------------------------
+Input: the attached dog photo (1280x960 chat copy), centre 2/3 of a 4:3 frame
+(853x640), scaled to 2048x1536 like an iPhone 4032x3024 input goes through the
+page crop. F30.process (strength 1, noise on) then F30.encodeJPEG, default
+settings. Both stages timed with Date.now().
+
+  ISO    pixels     process ms  encode ms  set   Q sum     bytes     bpp
+  100    3145728    1363        592        3/20  80/118    1309997   3.33
+  1600   3145728    1667        986        8/20  115/170   1548899   3.94
+  3200   3145728    1785        1526       17/20 189/279   1614330   4.11
+- Pillow reads all three files: 2048x1536, layer 2x1 (4:2:2), luma table sum
+  80 / 115 / 189 = the reported sets.
+- Noisier frames cost more to encode because more coefficients survive
+  quantisation, so more library sets are tested and the chosen set is coarser.
+- Desktop Node timings are not phone timings. iPhone Safari speed is not
+  measured yet (OPEN LIMIT). The old browser canvas JPEG path took about
+  0.5 s for the process stage alone; the encoder adds 0.6-1.5 s at 3.1 MP here.
+
+6. Hosted preview check (page rev f30proto-prev-20261225-l, ?rev=13)
+---------------------------------------------------------------------
+Preview https://f30-prototype-camera-35azpj-preview.freebuff.site/f30-camera?rev=13
+in desktop Chromium (the preview browser, not the iPhone):
+- DOM has F30_Q; window.F30.encodeJPEG is a function with 20 sets.
+- Synthetic 320x240 frame in the page: set 3/20 (Q 80/118), 4:2:2, DRI 4,
+  stride 4, 35,104 B, 3.66 bpp, process 82 ms + encode 41 ms.
+- Fake 1280x960 camera stream (canvas.captureStream) -> Start camera -> live
+  720x540 at 6 fps in this run -> shutter -> result card:
+  "F30 output · ISO 100 · look 100% · 853×640 · 4:2:2 · F30 Q set 3/20",
+  file 233,428 B (228 KB), 3.4 bits/px, Q sum 80/118; saved-blob parse:
+  DQT 0 = 80, 1 = 118, 2 = 118; DRI 4; SOF0 8-bit, 853x640, Y 2x1, Cb/Cr
+  1x1, quant ids 0, 1, 2; createImageBitmap decodes 853x640.
+- Synthetic 2048x1536 frame: set 3/20, 4:2:2, 1,537,137 B, 3.91 bpp,
+  process 1294 ms + encode 992 ms.
+- About panel shows the new JPEG description and no longer says the F30
+  tables are not applied.
+Not checked: the encoder on the real iPhone (speed, saved file, Share sheet).
+
+7. Limits
+---------
+- The size-budget rule for table choice is a hypothesis with 2.5 sets mean
+  miss on second-generation reference inputs; it is not the camera's rule.
+- 4:2:2 and 4:2:0 chroma by 2x1 / 2x2 box average; the F30 averaging and
+  rounding are unknown.
+- The FDCT/IDCT and rounding of the F30 encoder are not replicated; output
+  decodes cleanly with Pillow but is not byte-compatible with F30 files.
+- No EXIF is written (F30 files carry FUJIFILM FinePix F30 EXIF). The JFIF
+  APP0 header is written instead.
+- DRI 4 is used for every encode (20 of 25 F30 files have it; 5 have none).
+- No iPhone live capture / saved file check with this encoder yet; no paired
+  F30/iPhone photo exists.

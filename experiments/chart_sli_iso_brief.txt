@@ -1,1 +1,6 @@
-<<experiments/chart_sli_iso_brief.txt>>
+f30_ir_SLI0100.jpg     white:248,247,244 neutral 8:217,218,216 neutral 5:130,131,130 black:37,36,41 | light skin 224,176,156 | red 217,62,62 | blue 56,76,174
+f30_ir_SLI0200.jpg     white:249,248,245 neutral 8:219,220,219 neutral 5:131,132,131 black:37,36,41 | light skin 225,178,158 | red 218,63,62 | blue 57,76,175
+f30_ir_SLI0400.jpg     white:249,250,246 neutral 8:218,221,219 neutral 5:130,132,130 black:37,37,41 | light skin 225,178,158 | red 219,62,61 | blue 56,76,174
+f30_ir_SLI0800.jpg     white:253,251,249 neutral 8:221,223,221 neutral 5:133,135,133 black:39,38,43 | light skin 228,182,160 | red 221,66,66 | blue 59,79,177
+f30_ir_SLI1600.jpg     white:251,250,249 neutral 8:219,221,222 neutral 5:133,133,130 black:37,37,38 | light skin 225,180,162 | red 217,65,66 | blue 59,77,171
+f30_ir_SLI3200.jpg     white:248,251,246 neutral 8:217,222,218 neutral 5:129,126,125 black:28,30,29 | light skin 219,177,161 | red 209,62,58 | blue 51,71,161

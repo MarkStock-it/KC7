@@ -1,1 +1,9 @@
-<<experiments/ls2_jpeg_verify_basic.txt>>
+library sets measured from LS2 reference files: 20
+smooth 333x221            333x221  set  1/20 Q  261/ 392 422h DRI [0]  15759 B  1.71 bpp PSNR 33.26 MAD 1.22   27 ms  OK
+texture 256x256           256x256  set 20/20 Q 1896/2994 422h DRI [0]  35647 B  4.35 bpp PSNR 18.51 MAD 23.69  123 ms  OK
+flat 64x48                 64x48   set  1/20 Q  261/ 392 422h DRI [0]   1546 B  4.03 bpp PSNR 39.53 MAD 0.39    6 ms  OK
+portrait 240x320          240x320  set  1/20 Q  261/ 392 422v DRI []  10649 B  1.11 bpp PSNR 42.65 MAD 0.64   21 ms  OK
+odd portrait 250x370      250x370  set  1/20 Q  261/ 392 422v DRI []  10017 B  0.87 bpp PSNR 48.15 MAD 0.45   22 ms  OK
+smooth forced set 5       333x221  set  5/20 Q  332/ 550 422h DRI [0]  15334 B  1.67 bpp PSNR 33.24 MAD 1.25   25 ms  OK
+smooth ISO 400            333x221  set  1/20 Q  261/ 392 422h DRI [0]  15759 B  1.71 bpp PSNR 33.26 MAD 1.22   26 ms  OK
+BASIC: PASS

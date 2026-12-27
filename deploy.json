@@ -1,1 +1,9 @@
-<<deploy.json>>
+{
+  "entrypoint": "worker.js",
+  "compatibilityDate": "2026-12-25",
+  "modules": [
+    { "name": "worker.js", "type": "esm", "path": "site/worker.js" }
+  ],
+  "assetsDirectory": "prototype",
+  "spa": false
+}

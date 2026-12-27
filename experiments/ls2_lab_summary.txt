@@ -1,1 +1,111 @@
-<<experiments/ls2_lab_summary.txt>>
+LS2 offline lab — reference re-render comparison (inputs: decoded original LS2 files, LS2 framing 24/35)
+date for EXIF: 2026:12:26 12:00:00
+CASE db_std (LS2DB_STD.JPG) -> mode standard, ISO 80, quality fine
+  LS2 crop input (402, 302, 1755, 1317, 1.0), output 1755x1317
+  encode: Q set 1/20 sums 261/392 mode 422h bytes 895625 bpp 3.10; process 1016 ms, encode 230 ms
+  reference : {"luma_p1_p5_p50_p95_p99": [5.0, 17.2, 42.6, 232.6, 241.5], "clip_hi_251_pct": 0.34, "luma_le8_pct": 1.6, "mean_L": 36.3, "mean_chroma": 8.8, "chroma_p90": 24.0}
+  LS2 output: {"luma_p1_p5_p50_p95_p99": [4.8, 11.1, 84.9, 241.8, 245.1], "clip_hi_251_pct": 0.68, "luma_le8_pct": 2.7, "mean_L": 43.9, "mean_chroma": 11.7, "chroma_p90": 46.6}
+  F30 output: {"luma_p1_p5_p50_p95_p99": [5.0, 11.0, 80.0, 241.1, 245.8], "clip_hi_251_pct": 1.01, "luma_le8_pct": 2.6, "mean_L": 42.8, "mean_chroma": 11.1, "chroma_p90": 44.8} (crop 1706x1280, 1101362 B, 534 ms)
+CASE db_nat (LS2DB_NAT.JPG) -> mode natural, ISO 80, quality fine
+  LS2 crop input (402, 302, 1755, 1317, 1.0), output 1755x1317
+  encode: Q set 1/20 sums 261/392 mode 422h bytes 857866 bpp 2.97; process 1119 ms, encode 224 ms
+  reference : {"luma_p1_p5_p50_p95_p99": [5.1, 17.0, 41.8, 230.1, 239.0], "clip_hi_251_pct": 0.16, "luma_le8_pct": 1.6, "mean_L": 35.7, "mean_chroma": 7.8, "chroma_p90": 21.0}
+  LS2 output: {"luma_p1_p5_p50_p95_p99": [4.1, 10.1, 83.1, 236.0, 239.8], "clip_hi_251_pct": 0.07, "luma_le8_pct": 3.3, "mean_L": 42.3, "mean_chroma": 9.3, "chroma_p90": 35.6}
+  F30 output: {"luma_p1_p5_p50_p95_p99": [5.0, 10.2, 80.0, 239.1, 243.1], "clip_hi_251_pct": 0.17, "luma_le8_pct": 2.9, "mean_L": 42.1, "mean_chroma": 10.0, "chroma_p90": 39.7} (crop 1706x1280, 1146450 B, 507 ms)
+CASE db_viv (LS2DB_VIV.JPG) -> mode vivid, ISO 80, quality fine
+  LS2 crop input (402, 302, 1755, 1317, 1.0), output 1755x1317
+  encode: Q set 1/20 sums 261/392 mode 422h bytes 947788 bpp 3.28; process 1195 ms, encode 227 ms
+  reference : {"luma_p1_p5_p50_p95_p99": [4.1, 15.5, 40.0, 229.6, 239.4], "clip_hi_251_pct": 0.75, "luma_le8_pct": 1.9, "mean_L": 35.2, "mean_chroma": 10.5, "chroma_p90": 29.8}
+  LS2 output: {"luma_p1_p5_p50_p95_p99": [4.1, 10.1, 77.2, 239.6, 243.3], "clip_hi_251_pct": 1.31, "luma_le8_pct": 3.3, "mean_L": 43.0, "mean_chroma": 14.8, "chroma_p90": 63.4}
+  F30 output: {"luma_p1_p5_p50_p95_p99": [4.2, 10.2, 75.3, 238.8, 246.2], "clip_hi_251_pct": 1.49, "luma_le8_pct": 3.2, "mean_L": 41.9, "mean_chroma": 12.9, "chroma_p90": 53.3} (crop 1706x1280, 1007044 B, 546 ms)
+CASE db_cool (LS2DB_COOL.JPG) -> mode cool, ISO 80, quality fine
+  LS2 crop input (402, 302, 1755, 1317, 1.0), output 1755x1317
+  encode: Q set 1/20 sums 261/392 mode 422h bytes 944475 bpp 3.27; process 1212 ms, encode 225 ms
+  reference : {"luma_p1_p5_p50_p95_p99": [4.6, 15.6, 39.1, 225.8, 234.6], "clip_hi_251_pct": 6.41, "luma_le8_pct": 1.8, "mean_L": 34.7, "mean_chroma": 16.7, "chroma_p90": 27.6}
+  LS2 output: {"luma_p1_p5_p50_p95_p99": [4.1, 9.6, 73.7, 223.7, 227.1], "clip_hi_251_pct": 27.77, "luma_le8_pct": 3.6, "mean_L": 41.0, "mean_chroma": 27.4, "chroma_p90": 53.3}
+  F30 output: {"luma_p1_p5_p50_p95_p99": [6.0, 13.9, 77.8, 233.7, 238.7], "clip_hi_251_pct": 13.94, "luma_le8_pct": 1.7, "mean_L": 42.8, "mean_chroma": 18.8, "chroma_p90": 46.8} (crop 1706x1280, 1003158 B, 617 ms)
+CASE db_warm (LS2DB_WARM.JPG) -> mode warm, ISO 80, quality fine
+  LS2 crop input (402, 302, 1755, 1317, 1.0), output 1755x1317
+  encode: Q set 1/20 sums 261/392 mode 422h bytes 910528 bpp 3.15; process 1155 ms, encode 222 ms
+  reference : {"luma_p1_p5_p50_p95_p99": [4.8, 16.8, 41.7, 230.0, 238.7], "clip_hi_251_pct": 1.76, "luma_le8_pct": 1.6, "mean_L": 35.9, "mean_chroma": 17.0, "chroma_p90": 32.1}
+  LS2 output: {"luma_p1_p5_p50_p95_p99": [4.8, 10.8, 87.7, 232.8, 235.3], "clip_hi_251_pct": 21.4, "luma_le8_pct": 2.8, "mean_L": 43.1, "mean_chroma": 26.9, "chroma_p90": 47.8}
+  F30 output: {"luma_p1_p5_p50_p95_p99": [6.0, 13.7, 82.9, 238.1, 242.4], "clip_hi_251_pct": 3.83, "luma_le8_pct": 1.7, "mean_L": 44.0, "mean_chroma": 19.3, "chroma_p90": 43.3} (crop 1706x1280, 1145879 B, 663 ms)
+CASE db_bnw (LS2DB_BNW.JPG) -> mode bw, ISO 80, quality fine
+  LS2 crop input (402, 302, 1755, 1317, 1.0), output 1755x1317
+  encode: Q set 1/20 sums 261/392 mode 422h bytes 701333 bpp 2.43; process 658 ms, encode 207 ms
+  reference : {"luma_p1_p5_p50_p95_p99": [5.0, 17.0, 42.0, 231.0, 240.0], "clip_hi_251_pct": 0.2, "luma_le8_pct": 1.7, "mean_L": 35.7, "mean_chroma": 0.0, "chroma_p90": 0.0}
+  LS2 output: {"luma_p1_p5_p50_p95_p99": [4.0, 11.0, 85.0, 241.0, 244.0], "clip_hi_251_pct": 0.08, "luma_le8_pct": 3.3, "mean_L": 43.1, "mean_chroma": 0.0, "chroma_p90": 0.0}
+  F30 output: {"luma_p1_p5_p50_p95_p99": [4.0, 9.0, 72.0, 240.0, 244.7], "clip_hi_251_pct": 0.29, "luma_le8_pct": 4.1, "mean_L": 41.1, "mean_chroma": 1.5, "chroma_p90": 3.7} (crop 1706x1280, 1148237 B, 240 ms)
+CASE db_sep (LS2DB_SEP.JPG) -> mode sepia, ISO 80, quality fine
+  LS2 crop input (402, 302, 1755, 1317, 1.0), output 1755x1317
+  encode: Q set 1/20 sums 261/392 mode 422h bytes 719196 bpp 2.49; process 1222 ms, encode 209 ms
+  reference : {"luma_p1_p5_p50_p95_p99": [9.6, 17.6, 40.2, 228.9, 235.9], "clip_hi_251_pct": 7.23, "luma_le8_pct": 0.0, "mean_L": 35.5, "mean_chroma": 21.1, "chroma_p90": 24.7}
+  LS2 output: {"luma_p1_p5_p50_p95_p99": [10.5, 14.0, 80.3, 232.7, 234.4], "clip_hi_251_pct": 16.51, "luma_le8_pct": 0.0, "mean_L": 42.3, "mean_chroma": 20.2, "chroma_p90": 24.7}
+  F30 output: {"luma_p1_p5_p50_p95_p99": [11.0, 17.8, 85.8, 234.4, 238.0], "clip_hi_251_pct": 15.67, "luma_le8_pct": 0.0, "mean_L": 43.6, "mean_chroma": 21.6, "chroma_p90": 29.8} (crop 1706x1280, 1065308 B, 772 ms)
+CASE db_iso400 (LS2DBI400.JPG) -> mode standard, ISO 400, quality fine
+  LS2 crop input (402, 302, 1755, 1317, 1.0), output 1755x1317
+  encode: Q set 5/20 sums 332/550 mode 422h bytes 1178305 bpp 4.08; process 1190 ms, encode 334 ms
+  reference : {"luma_p1_p5_p50_p95_p99": [6.8, 16.0, 47.2, 234.5, 242.7], "clip_hi_251_pct": 0.27, "luma_le8_pct": 1.4, "mean_L": 37.3, "mean_chroma": 9.6, "chroma_p90": 21.0}
+  LS2 output: {"luma_p1_p5_p50_p95_p99": [3.0, 10.3, 95.3, 242.8, 246.1], "clip_hi_251_pct": 0.68, "luma_le8_pct": 3.4, "mean_L": 45.3, "mean_chroma": 12.7, "chroma_p90": 39.2}
+  F30 output: {"luma_p1_p5_p50_p95_p99": [4.9, 11.8, 87.2, 242.2, 246.1], "clip_hi_251_pct": 0.82, "luma_le8_pct": 2.6, "mean_L": 44.4, "mean_chroma": 11.0, "chroma_p90": 38.8} (crop 1706x1280, 1084535 B, 592 ms)
+CASE multi_f (LS2hMULTI2560F.JPG) -> mode standard, ISO 80, quality fine
+  LS2 crop input (402, 302, 1755, 1317, 1.0), output 1755x1317
+  encode: Q set 1/20 sums 261/392 mode 422h bytes 848253 bpp 2.94; process 1066 ms, encode 232 ms
+  reference : {"luma_p1_p5_p50_p95_p99": [15.2, 24.8, 207.4, 229.1, 235.1], "clip_hi_251_pct": 0.25, "luma_le8_pct": 0.0, "mean_L": 65.8, "mean_chroma": 9.8, "chroma_p90": 27.2}
+  LS2 output: {"luma_p1_p5_p50_p95_p99": [10.1, 19.1, 182.1, 236.0, 239.9], "clip_hi_251_pct": 0.15, "luma_le8_pct": 0.4, "mean_L": 63.3, "mean_chroma": 12.8, "chroma_p90": 45.1}
+  F30 output: {"luma_p1_p5_p50_p95_p99": [9.3, 17.9, 181.3, 235.0, 239.9], "clip_hi_251_pct": 0.2, "luma_le8_pct": 0.5, "mean_L": 61.9, "mean_chroma": 12.5, "chroma_p90": 42.8} (crop 1706x1280, 1144433 B, 556 ms)
+CASE portrait (LS2OUTAP0.JPG) -> mode standard, ISO 80, quality fine
+  LS2 crop input (302, 402, 1317, 1755, 1.0), output 1317x1755
+  encode: Q set 1/20 sums 261/392 mode 422v bytes 927227 bpp 3.21; process 1131 ms, encode 230 ms
+  reference : {"luma_p1_p5_p50_p95_p99": [2.0, 5.1, 114.3, 227.5, 243.1], "clip_hi_251_pct": 0.12, "luma_le8_pct": 6.7, "mean_L": 43.4, "mean_chroma": 9.1, "chroma_p90": 21.2}
+  LS2 output: {"luma_p1_p5_p50_p95_p99": [1.9, 6.1, 113.6, 241.3, 247.1], "clip_hi_251_pct": 1.6, "luma_le8_pct": 6.8, "mean_L": 44.0, "mean_chroma": 10.8, "chroma_p90": 24.8}
+  F30 output: {"luma_p1_p5_p50_p95_p99": [3.2, 9.2, 107.0, 240.3, 246.7], "clip_hi_251_pct": 1.17, "luma_le8_pct": 4.1, "mean_L": 44.8, "mean_chroma": 11.7, "chroma_p90": 27.5} (crop 1280x1706, 1103313 B, 611 ms)
+CASE scene_pb03 (ls2_pb_03.JPG) -> mode standard, ISO 80, quality fine
+  LS2 crop input (402, 302, 1755, 1317, 1.0), output 1755x1317
+  encode: Q set 1/20 sums 261/392 mode 422h bytes 1076669 bpp 3.73; process 1004 ms, encode 231 ms
+  reference : {"luma_p1_p5_p50_p95_p99": [27.2, 42.9, 147.2, 208.0, 214.4], "clip_hi_251_pct": 0.0, "luma_le8_pct": 0.0, "mean_L": 56.8, "mean_chroma": 3.8, "chroma_p90": 7.6}
+  LS2 output: {"luma_p1_p5_p50_p95_p99": [25.1, 40.9, 134.1, 209.1, 219.8], "clip_hi_251_pct": 0.0, "luma_le8_pct": 0.0, "mean_L": 54.2, "mean_chroma": 4.1, "chroma_p90": 7.4}
+  F30 output: {"luma_p1_p5_p50_p95_p99": [27.2, 40.2, 123.2, 206.1, 217.7], "clip_hi_251_pct": 0.0, "luma_le8_pct": 0.0, "mean_L": 51.5, "mean_chroma": 3.6, "chroma_p90": 6.7} (crop 1706x1280, 1006523 B, 512 ms)
+CASE patches (synthetic published ColorChecker sRGB values, same input for both cameras)
+  F30: Q set 1 sums 68/67, 48599 B, 43 ms
+  LS2: Q set 1 sums 261/392, 38978 B, 89 ms process, 32 ms encode
+  input     : {"luma_p1_p5_p50_p95_p99": [52.0, 69.7, 123.4, 200.0, 242.9], "clip_hi_251_pct": 0.0, "luma_le8_pct": 0.0, "mean_L": 54.6, "mean_chroma": 30.0, "chroma_p90": 63.5}
+  F30 output: {"luma_p1_p5_p50_p95_p99": [36.9, 68.2, 120.8, 205.0, 245.0], "clip_hi_251_pct": 0.0, "luma_le8_pct": 0.0, "mean_L": 53.8, "mean_chroma": 31.4, "chroma_p90": 66.1}
+  LS2 output: {"luma_p1_p5_p50_p95_p99": [38.0, 53.0, 123.0, 208.0, 246.0], "clip_hi_251_pct": 0.0, "luma_le8_pct": 0.0, "mean_L": 54.3, "mean_chroma": 33.6, "chroma_p90": 71.9}
+NOTE: reference cases feed the decoded LS2 JPEG back into the LS2 core, so the
+tone curve and colour bands apply a second time; the reference/output metrics
+show direction and mode behaviour, not accuracy. Numerical accuracy is in
+experiments/ls2_core_check.txt; the patches case is the paired-camera test.
+
+SAVED-FILE NOISE (flat fields, process + LS2.encodeJPEG, decoded with Pillow, 640x480, 4 px chroma cell)
+targets from LS2 saved references: ISO 80 luma ~1.2-2.1, chroma ~2.4-3.3;
+ISO 400 luma by output code 31/74/111/158/204/244: 7.0/5.8/4.0/2.2/1.56/0.74, chroma ~7.3-9.3 mid
+col. input -> output code, sigmaY, sigmaC
+ISO 80
+  in  40 -> code  28.5  sigmaY 2.33  sigmaC 2.99  (Q set 1, 104299 B)
+  in  80 -> code  67.2  sigmaY 2.16  sigmaC 2.98  (Q set 1, 100515 B)
+  in 120 -> code 120.0  sigmaY 1.56  sigmaC 3.00  (Q set 1, 85743 B)
+  in 160 -> code 165.5  sigmaY 1.20  sigmaC 2.69  (Q set 1, 73269 B)
+  in 200 -> code 207.8  sigmaY 0.99  sigmaC 1.76  (Q set 1, 60407 B)
+  in 225 -> code 231.4  sigmaY 0.88  sigmaC 1.06  (Q set 1, 51011 B)
+ISO 100
+  in  40 -> code  28.5  sigmaY 2.70  sigmaC 3.40  (Q set 1, 113931 B)
+  in  80 -> code  67.2  sigmaY 2.48  sigmaC 3.46  (Q set 1, 109750 B)
+  in 120 -> code 120.0  sigmaY 1.77  sigmaC 3.44  (Q set 1, 93307 B)
+  in 160 -> code 165.5  sigmaY 1.31  sigmaC 3.11  (Q set 1, 78787 B)
+  in 200 -> code 207.8  sigmaY 1.04  sigmaC 2.03  (Q set 1, 63955 B)
+  in 225 -> code 231.4  sigmaY 0.90  sigmaC 1.23  (Q set 1, 53395 B)
+ISO 200
+  in  40 -> code  28.5  sigmaY 3.06  sigmaC 5.18  (Q set 1, 129084 B)
+  in  80 -> code  67.2  sigmaY 2.82  sigmaC 5.17  (Q set 1, 124344 B)
+  in 120 -> code 120.1  sigmaY 2.02  sigmaC 5.14  (Q set 1, 107161 B)
+  in 160 -> code 165.5  sigmaY 1.47  sigmaC 4.70  (Q set 1, 90590 B)
+  in 200 -> code 207.8  sigmaY 1.12  sigmaC 3.06  (Q set 1, 72223 B)
+  in 225 -> code 231.4  sigmaY 0.94  sigmaC 1.80  (Q set 1, 58953 B)
+ISO 400
+  in  40 -> code  28.5  sigmaY 7.18  sigmaC 7.99  (Q set 9, 154069 B)
+  in  80 -> code  67.2  sigmaY 6.42  sigmaC 7.91  (Q set 8, 153931 B)
+  in 120 -> code 120.1  sigmaY 4.23  sigmaC 7.98  (Q set 3, 148489 B)
+  in 160 -> code 165.5  sigmaY 2.86  sigmaC 7.23  (Q set 1, 132379 B)
+  in 200 -> code 207.8  sigmaY 1.85  sigmaC 4.72  (Q set 1, 101211 B)
+  in 225 -> code 231.4  sigmaY 1.26  sigmaC 2.76  (Q set 1, 75578 B)

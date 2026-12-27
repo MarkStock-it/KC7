@@ -1,1 +1,32 @@
-<<experiments/ls2_noise_roundtrip.txt>>
+SAVED-FILE NOISE (flat fields, process + LS2.encodeJPEG, decoded with Pillow, 640x480, 4 px chroma cell)
+targets from LS2 saved references: ISO 80 luma ~1.2-2.1, chroma ~2.4-3.3;
+ISO 400 luma by output code 31/74/111/158/204/244: 7.0/5.8/4.0/2.2/1.56/0.74, chroma ~7.3-9.3 mid
+col. input -> output code, sigmaY, sigmaC
+ISO 80
+  in  40 -> code  28.5  sigmaY 2.34  sigmaC 3.00  (Q set 1, 104586 B)
+  in  80 -> code  67.2  sigmaY 2.16  sigmaC 2.99  (Q set 1, 100504 B)
+  in 120 -> code 120.0  sigmaY 1.55  sigmaC 2.98  (Q set 1, 85364 B)
+  in 160 -> code 165.5  sigmaY 1.20  sigmaC 2.71  (Q set 1, 73282 B)
+  in 200 -> code 207.8  sigmaY 0.99  sigmaC 1.77  (Q set 1, 60658 B)
+  in 225 -> code 231.4  sigmaY 0.88  sigmaC 1.06  (Q set 1, 50942 B)
+ISO 100
+  in  40 -> code  28.5  sigmaY 2.70  sigmaC 3.44  (Q set 1, 114156 B)
+  in  80 -> code  67.2  sigmaY 2.48  sigmaC 3.40  (Q set 1, 109538 B)
+  in 120 -> code 120.1  sigmaY 1.76  sigmaC 3.42  (Q set 1, 93308 B)
+  in 160 -> code 165.5  sigmaY 1.32  sigmaC 3.14  (Q set 1, 79175 B)
+  in 200 -> code 207.8  sigmaY 1.04  sigmaC 2.02  (Q set 1, 63946 B)
+  in 225 -> code 231.4  sigmaY 0.91  sigmaC 1.22  (Q set 1, 53309 B)
+ISO 200
+  in  40 -> code  28.5  sigmaY 3.06  sigmaC 5.25  (Q set 1, 129118 B)
+  in  80 -> code  67.2  sigmaY 2.82  sigmaC 5.21  (Q set 1, 124462 B)
+  in 120 -> code 120.0  sigmaY 2.02  sigmaC 5.18  (Q set 1, 106856 B)
+  in 160 -> code 165.5  sigmaY 1.48  sigmaC 4.74  (Q set 1, 90865 B)
+  in 200 -> code 207.8  sigmaY 1.12  sigmaC 3.05  (Q set 1, 72266 B)
+  in 225 -> code 231.4  sigmaY 0.94  sigmaC 1.79  (Q set 1, 58764 B)
+ISO 400
+  in  40 -> code  28.6  sigmaY 7.16  sigmaC 8.04  (Q set 9, 153949 B)
+  in  80 -> code  67.2  sigmaY 6.43  sigmaC 8.03  (Q set 8, 154076 B)
+  in 120 -> code 120.1  sigmaY 4.23  sigmaC 8.02  (Q set 3, 148744 B)
+  in 160 -> code 165.5  sigmaY 2.86  sigmaC 7.26  (Q set 1, 132347 B)
+  in 200 -> code 207.8  sigmaY 1.84  sigmaC 4.69  (Q set 1, 100906 B)
+  in 225 -> code 231.4  sigmaY 1.26  sigmaC 2.76  (Q set 1, 75539 B)

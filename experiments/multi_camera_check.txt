@@ -1,1 +1,42 @@
-<<experiments/multi_camera_check.txt>>
+CAMERA PROFILES
+  OK   two independent cores loaded
+PROFILE METADATA
+  OK   F30 has no picture modes / quality (unchanged camera)
+  OK   LS2 ISO list 80/100/200/400
+  OK   LS2 seven measured modes — natural,standard,vivid,cool,warm,bw,sepia
+  OK   LS2 quality options Fine/Normal
+  OK   LS2 profile carries its own display metadata — Lumix DMC-LS2 / Panasonic Lumix DMC-LS2 rendering prototype
+  OK   camera identity
+  OK   F30 camera identity unchanged
+SEPARATE PARAMETERS
+  OK   quantisation libraries differ — F30 20 sets, LS2 20 sets
+  OK   ISO tables differ (LS2 80-400 only, F30 100-3200) — F30 100/200/400/800/1600/3200 vs LS2 80/100/200/400
+FUNCTIONAL ISOLATION (same 32x24 gradient input, noise off)
+  OK   F30 and LS2 render the same input differently — mean abs code difference 6.1
+  OK   LS2 options (mode sepia, quality normal, bpp 1.0) do not change F30 output
+  OK   LS2 mode option changes LS2 output — warm vs standard diff 12.27
+  OK   unsupported LS2 ISO falls back to ISO 80 (no F30 ISO leak)
+  OK   F30 output repeatable (no shared mutable state)
+  OK   editing LS2 quant tables does not alter F30
+  OK   F30 encoder ignores LS2-only options — 1715 B, qset 20 (same as with LS2 options)
+FRAMING
+  OK   F30 crop = 2/3 of 4:3 (2667x2000 centred) — {"sx":667,"sy":500,"sw":2667,"sh":2000}
+  OK   LS2 crop = 24/35 of the frame (2743x2057 centred, wider than F30) — {"sx":629,"sy":472,"sw":2743,"sh":2057}
+  OK   portrait crops keep 3:4 shape (F30 2000x2667, LS2 2057x2743) — {"sx":472,"sy":629,"sw":2057,"sh":2743}
+PAGE WIRING
+  OK   page loads separate core module
+  OK   service worker caches ls2-core.js
+  OK   shared UI uses active camera core, not hardcoded F30.process
+  OK   shared UI uses active camera encoder
+  OK   camera selector key and mode key exist
+  OK   per-camera settings store built from profile defaults
+  OK   LS2 info sheet present
+  OK   F30 core text in page unchanged region markers
+  OK   shared mode key text is camera-neutral
+  OK   camera options read the camera’s own state
+  OK   info sheet blocks driven by data-info
+  OK   camera chooser hides option rows before the no-modes return
+  OK   capture uses the camera snapshot from shutter time
+  OK   LS2 info sheet softness matches the core
+
+RESULT: 34 passed, 0 failed

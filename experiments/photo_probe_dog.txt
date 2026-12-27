@@ -1,1 +1,169 @@
-<<experiments/photo_probe_dog.txt>>
+Second single-photo probe (not a pair): dog photo from chat
+===========================================================
+Date: 2026-12-25
+File: chat attachment "image 1", 1280x960 (4:3), 104 KB, name
+9d5ac6bd...jpg. Re-encoded copy (see file facts). No F30 photo of this scene.
+
+File facts (FACT, JPEG markers; script tools/photo_probe.py + marker dump)
+--------------------------------------------------------------------------
+- 1280x960 baseline JPEG; 4:2:0 chroma (Y 2x2, Cb/Cr 1x1); restart interval
+  80; no ICC profile.
+- EXIF has only ColorSpace, ExifImageWidth, ExifImageHeight; no Make/Model.
+- APP13 "Photoshop 3.0" with 8BIM blocks 0x0404 (IPTC, empty) and 0x0425
+  (caption digest); JFIF 1.01 header.
+- F30 camera files are 2848x2136, 4:2:2, with "FUJIFILM FinePix F30" EXIF and
+  no ICC. An iPhone 17 Pro Max original is 4032x3024 or larger, with Apple
+  EXIF and Display P3 ICC. This file is neither: it is a re-encoded copy.
+
+Note: tools/photo_probe.py region boxes are from the first photo, so its
+"Regions" table is not used here. The tables below use hand-picked boxes on
+this image, plus the same clipping / dark-end / tint rules as the tool.
+
+White clipping (sRGB pixels; probe rule)
+----------------------------------------
+  >= 251 R 0.00 % G 0.00 % B 0.00 % | all three 0.00 % | luma 0.00 %
+  count >= 245: R 5, G 5, B 6 px; >= 240: 6-7 px; max R 254 G 255 B 255
+  luma p95 143, p99 168, p99.9 200, max 254.7
+  white bag box (990-1040, 25-70) median 177,143,155 (printed bag, not white)
+  OBSERVATION: no highlight clipping; soft roll-off, as in the first iPhone
+  photo (0.07 %). The F30 bright-scene target (5.8-15.2 % at >= 251) cannot
+  be tested on this dark scene: no white area reaches the clip point.
+
+Dark end (probe rule)
+---------------------
+  min luma 1; p0.1 16.2, p1 17.6, p5 18.2, p25 20.2, p50 48.9, p75 106.2,
+  p95 143.2, p99 167.9
+  Flat dark areas (48-100 px boxes, hand-picked):
+    shadow left (60-160, 800-900)   : 20,19,25  (R-G = 1 and B-G = 6 at every pixel)
+    lit fur     (330-450, 300-360)  : 21,20,26  (R-G = 1, B-G 5..6)
+    muzzle fur  (700-820, 600-700)  : 22,21,27
+    floor mid   (600-700, 760-860)  : 19,19,19
+    floor right (780-880, 860-940)  : 19,19,20
+  F30: pure black maps to ~18-19 on the Kodak strip (tone-curve floor);
+  most F30 low-light reference files reach p0.1 0.5-5.9 (pb_26/28/30), one
+  (pb_32) 19.2.
+
+Shadow tint, near-neutral pixels (probe rule: spread <= max(8, 10 % luma))
+--------------------------------------------------------------------------
+  luma band        n       R    G    B    B/G    R/G   F30 target B/G
+   10-18        24837      19   17   18   1.06   1.12
+   18-30      394433      20   19   25   1.32   1.05   1.14-1.21
+   30-46      117449      38   37   42   1.14   1.03   1.10-1.14
+   46-60       73877      52   52   56   1.08   1.00   (~1.07 interp.)
+   60-75       36052      66   66   68   1.03   1.00   ~1.05
+   75-95       23924      84   84   83   0.99   1.00   1.00-1.02
+   95-140      54806     121  120  115   0.96   1.01
+  OBSERVATION vs F30 targets (R/G 1.00-1.02 in all bands):
+   - band 18-30 reads B/G 1.32 and R/G 1.05: over target on both axes.
+   - bands 30-46, 46-60, 60-75, 75-95 are at or near target (R/G +0.01 to
+     +0.03 in 30-46).
+   - band 95-140 reads cool-neutral (B/G 0.96), no F30 target there except
+     the bright-neutral range above code 80 (1.00-1.02).
+  CAVEAT (see save-path check below): this copy is a 4:2:0 JPEG, so byte
+  ratios at code 18-30 read about +0.05-0.08 high in B/G and +0.04 high in
+  R/G. Do not call the 18-30 number a real tint miss.
+
+Flat-patch noise (48-100 px boxes; high-pass sigma = pixel minus mean of its
+4 neighbours, x sqrt(1.5); hpY luma, hpC chroma)
+--------------------------------------------------------------------------
+  patch                median RGB     meanY   hpY   hpC
+  wall top-left        141 138 134     138    0.75  0.28
+  wall top-mid         121 119 111     120    0.72  0.35
+  ground top-left       67  75  44      69    1.04  0.55
+  grass mid             49  53  34      52    0.74  0.37
+  grass right           56  59  39      48    0.71  0.55
+  concrete right        85  92  59      86    0.83  0.42
+  concrete right low   147 139 124     140    0.67  0.28
+  white bag            177 143 155     156    1.30  1.05
+  red bag              137  76  86      92    0.92  0.93
+  bone toy             158 149 133     147    0.93  0.60
+  nose highlight        85  85  90      88    2.78  0.30  (edge of highlight)
+  fur forehead          21  20  26      24    1.55  0.01  (fur strands)
+  fur cheek lit         21  20  26      26    2.11  0.02
+  fur muzzle            22  21  27      25    0.72  0.00
+  fur bottom            19  19  21      19    0.38  0.44
+  floor mid             19  19  19      19    0.19  0.38
+  floor right           19  19  20      20    0.49  0.31
+  shadow left           20  19  25      21    0.37  0.00
+  32 px blocks (probe rule): 963 of 1200 blocks have hpY <= 1.2; median
+  hpY 0.67, hpC 0.25, mean luma 18..197. The probe's per-bin block table
+  (0-32: 5.80/0.32; 32-64: 7.48/1.41; 64-96: 14.00/2.32; 96-128: 7.97/1.35;
+  128-160: 4.17/1.05) is dominated by fur and grass texture; not noise.
+  OBSERVATION: soft lit background 0.67-1.04 luma / 0.28-0.55 chroma; lit
+  objects 0.9-1.3 / 0.6-1.05; deep shadow 0.19-0.49 luma; shadow chroma is
+  constant (R-G = 1, B-G = 5..6, hpC 0.00-0.02).
+  F30 mini-chart neutral patches (2848 px, 32 px blocks, iso_series_audit):
+  black code 37: ISO 100 0.98/0.77, 1600 2.73/1.44, 3200 4.54/2.63; n3.5:
+  1.02/0.70 .. 4.43/3.15; white/n8: 1.22-1.40 / 1.09-1.26 at ISO 100.
+  OPEN LIMIT: the copy is 1280 wide and the source size is unknown, so these
+  sigmas cannot be scaled to 2848 px. No pass/fail against F30 noise targets
+  is claimed from this file.
+
+Colour regions (medians; Lab from sRGB)
+---------------------------------------
+  region              RGB          L*    C*   h_ab
+  grey wall           141 138 135  57.6   2.1  74.9 (near-neutral, h meaningless)
+  dark bag left        60  59  65  25.2   4.0 297.3
+  grass                49  53  34  21.3  12.8 116.4
+  concrete right       85  92  59  37.7  20.2 116.2
+  dog lit fur          21  20  26   6.6   4.4 296.4
+  nose top             84  85  89  36.2   2.5 281.0
+  white bag           177 143 155  62.8  14.9 354.3
+  red bag             138  75  85  39.7  28.4  12.1
+  bone toy            158 149 133  62.0   9.7  87.0
+  OPEN LIMIT: no colour chart or known reference in frame, so F30 colour
+  deltas (dC, dh) cannot be measured on this photo.
+
+Save-path check: could this be the prototype's own render? (FACT: test run)
+--------------------------------------------------------------------------
+  Question: the page adds noise, shadow tint and tone curve; would those
+  survive a resize to 1280 + 4:2:0 JPEG like this copy?
+  Test: synthetic 2048x1536 flat fields (dark 14-20, mid 90, bright 170;
+  tiny camera noise 4 codes), prototype core rev -k at ISO 100..1600 / look
+  100 %, noise on, 4:2:2, then LANCZOS to 1280x960 and JPEG 4:2:0 q90
+  (PIL; q tables are standard, not this file's).
+  Result (median RGB, hpY, hpC):
+    dark, ISO 100  : 20,19,24  (R/G 1.05, B/G 1.26)  hpY 0.39  hpC 0.00
+    dark, ISO 800  : 20,19,24                        hpY 0.73  hpC 0.00
+    mid  90 -> 74  : ISO 100 hpY 0.66 hpC 0.05 | 400 0.72/0.07 | 800 0.91/0.08 | 1600 1.09/0.09
+    bright 170->174: ISO 100 hpY 0.59 hpC 0.00 | 400 0.61/0.00 | 800 0.66/0.00 | 1600 0.66/0.00
+    without the resize (1280 direct): dark ISO 100 hpY 0.67 hpC 0.00; mid 74
+    ISO 100 hpY 1.26 hpC 0.07; dark ISO 800 hpY 1.39 hpC 0.01.
+  OBSERVATION: the JPEG 4:2:0 copy collapses chroma noise to ~0 and makes the
+  page's own 20,20,23 shadow read 20,19,24 (B/G 1.26, R/G 1.05). The photo's
+  dark end (20,19,25 / 21,20,26; hpC 0.00-0.02; hpY 0.19-0.49) and lit soft
+  background (hpY 0.67-1.04) sit in the same range as a prototype ISO 100-800
+  render that went through this save path.
+
+Which camera / process (HYPOTHESIS)
+-----------------------------------
+  The file cannot prove the source: no camera tag, no ICC, re-encoded.
+  H1 - a render from the prototype page on the iPhone (F30 look, saved JPEG,
+       then resized to 1280x960): fits the fixed blue dark floor at code
+       19-20 (B/G 1.26-1.32, R/G 1.05), no shadow chroma noise, and the
+       lit-flat noise level (see save-path check). Nothing contradicts it.
+  H2 - a direct iPhone 17 Pro Max low-light photo, resized by the chat:
+       fits the lifted black floor, the very smooth single-tint shadows
+       (phone multi-frame noise reduction), the soft highlight roll-off and
+       the absence of hard clipping.
+  Not an F30 camera file: no FUJIFILM EXIF; 1280x960 4:2:0 vs 2848x2136
+  4:2:2; F30 low-light files keep B/G 1.13-1.20 with chroma noise
+  0.70-2.63 at 2848 px, not a chroma-free single tint.
+  Confidence between H1 and H2: cannot decide from the file.
+  What settles it: the user says how the photo was taken (prototype page,
+  and which ISO / look %), or the original saved JPEG (full size, with
+  camera tag) is sent.
+
+Open limits and next steps
+--------------------------
+- No F30 photo of this scene: no paired tone / colour / noise comparison
+  and no tuning from this photo.
+- White clipping cannot be tested (no clipped highlight in frame).
+- Shadow byte ratios on the 18-30 band are inflated by the copy's 4:2:0 JPEG;
+  compare with the prototype's own numbers from prototype_validation.txt
+  section 10 (set before 8-bit rounding).
+- Bright neutral grey wall reads 141,138,135 (B/G 0.96): slightly warm, as
+  the first iPhone photo's white shirt (B/G 0.90); there is no measured F30
+  target for bright non-neutral light.
+- The F30 original of the promised pair (night yard with lamp) did not
+  arrive.

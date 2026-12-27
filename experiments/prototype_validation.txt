@@ -1,1 +1,1018 @@
-<<experiments/prototype_validation.txt>>
+Prototype core validation against measured F30 targets
+======================================================
+
+Date: 2026-12-25
+Hosted page: https://f30-prototype-camera-35azpj-preview.freebuff.site/f30-camera
+Revision checked: f30proto-prev-20261225-f (query ?rev=6, no cache)
+Method: the page's own window.F30.process / F30.chromaSubsample called in the
+browser with synthetic ImageData; results parsed in the browser and copied
+here. No mock of the core; the deployed code ran. (Note: rev -m removed the
+chromaSubsample export; only F30.process and F30.encodeJPEG remain.)
+
+1. Tone curve (20 Kodak Gray Scale steps)
+-----------------------------------------
+Input: sRGB-encoded reflectance r for each Kodak step (A .. step 19).
+Target: measured Y' (experiments/tone_curve.txt) x white anchor 245 / 221.6.
+Result: max |error| over the 20 steps = 0.92 code (range -0.9 .. +0.8);
+step A target 245 -> 245, M (D 0.70) target 110.6 -> 110, step 19 target
+19.7 -> 20.
+Note: the core uses the measured table directly, so this check confirms the
+LUT / indexing / gain, not the curve shape. Curve shape is E6.
+
+2. Colour (24 ColorChecker Classic sRGB patches, noise off, ISO 100)
+---------------------------------------------------------------------
+Measured targets (two charts, Lab LCh vs published reference sRGB):
+  red           dC +14.3 / +14.4   dh +6.5 / +4.5 deg
+  moderate red  dC +10.7 /  +8.9   dh +4.0 / +3.4 deg
+  yellow        dC  -8.1 /  -7.6   dh +1.2 / +2.9 deg
+  orange        dC  +2.5 /  +4.0   dh -0.8 / +3.9 deg  (charts disagree)
+  light skin    dC  +1.8 /  +0.7   dh -5.3 / -1.0 deg
+  green/blue/purple/magenta/cyan: chroma within about +/-4, hue within
+  about +/-5, except cyan hue (+19.7 / +12.6, charts disagree).
+  neutrals: C within 2-3, dark neutrals slightly blue (measured B/G 1.05-1.17).
+
+Prototype before the fix (opponent-space tweak, after tone):
+  red           dC  +8.1  dh +20.9   <-- hue turn 3-4x too large
+  moderate red  dC  +6.9  dh +14.8
+  orange        dC  +7.2  dh  +4.5
+  yellow        dC -13.4  dh  +0.2   <-- desaturation too large
+  light skin    dC  +0.2  dh   0.0
+  neutrals      dC   0.0  dh   0.0
+
+Prototype after the fix (Lab LCh tweak, before tone, revision f):
+  patch          dC vs input   dh vs input   out RGB
+  red            +5.7 (+10%)   +5.5          157, 27, 32
+  moderate red   +3.9 ( +9%)   +3.3          182, 73, 80
+  yellow         -8.5 (-11%)   +1.7          223, 197, 57
+  orange         -2.7 ( -4%)   +0.2          202, 119, 41
+  light skin     -0.5 ( -2%)   -0.7          187, 144, 125
+  dark skin      -2.4 (-14%)   +1.0           91, 64, 52
+  others         dC within -7..-2 from tone darkening only, dh within +/-1
+  neutrals       dC 0.0, dh 0.0
+The dC column is against the input patch. The tone curve darkens the patch
+(L* 41.3 -> 34.2 for red), so the absolute Lab chroma gain is smaller than
+the measured +14.4 at the F30 chart lightness. The applied relative boost
+(x1.26 red, x0.90 yellow) is kept after tone. Hue turn +5.5 deg matches the
+measured +4.5..+6.5 deg. Lighter skins and neutrals do not move.
+Limit: one test patch per colour; no real chart photo through the prototype.
+
+3. Noise (96x96 flat fields, noise on, sigma in 8-bit code)
+-----------------------------------------------------------
+Prototype (mean output code -> sigma luma / sigma chroma):
+  input 28  -> code 19.7 : ISO 100 0.94/0.88 | 1600 2.66/2.03 | 3200 4.35/2.62
+  input 60  -> code 41.0 : ISO 100 0.95/0.89 | 1600 2.62/2.05 | 3200 4.35/2.63
+  input 100 -> code 83.5 : ISO 100 0.92/0.88 | 1600 2.61/2.01 | 3200 4.24/2.54
+  input 150 -> code 141.4: ISO 100 0.62/0.68 | 1600 1.65/1.40 | 3200 2.72/1.82
+  input 220 -> code 216.0: ISO 100 0.09/0.19 | 1600 0.51/0.71 | 3200 0.79/0.87
+
+Measured F30 mini-chart neutral patches (E4, output code -> sigmaY/sigmaC):
+  black    code 37 : ISO 100 0.98/0.77 | 1600 2.73/1.44 | 3200 4.54/2.63
+  n3.5     code 80 : ISO 100 1.02/0.70 | 1600 2.65/1.48 | 3200 4.43/3.15
+  n5       code 130: ISO 100 1.40/1.09 | 1600 2.70/1.34 | 3200 2.50/1.39
+  n6.5     code 180: ISO 100 1.14/1.06 | 1600 1.73/1.08 | 3200 2.14/1.61
+  neutral8 code 217: ISO 100 1.40/1.09 | 1600 1.25/2.31 | 3200 1.39/1.85
+  white    code 248: ISO 100 1.22/1.26 | 1600 1.51/2.36 | 3200 1.15/2.09
+
+Change made from this comparison: the old weight (1 - code/140)^1.15 gave
+0.96 luma at code 119 / ISO 3200 (target 2.5) and nothing above code 137.
+New weight: full below code 80, linear fade to 0 at code 225; chroma weight
+0.25 + 0.75 x luma weight.
+Gaps left: mid-bright code 180-220 is low against the F30 (1.5 vs 2.1 at
+180, 0.8 vs 1.4 at 217, ISO 3200); noise above code 225 is 0 while the F30
+flat patches read about 1.0-1.5 luma / 1.1-2.4 chroma at all ISO, which
+includes JPEG and chart-paper floor. Noise in this table is measured before
+4:2:2/4:2:0 subsampling, which lowers chroma noise further in the saved file.
+
+4. Chroma subsampling (16x16 red/blue 1-px checker)
+---------------------------------------------------
+RMS of R-G: none 127.5 -> 4:2:2 82.1 -> 4:2:0 55.2. Matches the intended
+horizontal-only / horizontal+vertical chroma averaging.
+
+5. Speed (desktop Chromium in the preview browser, not the phone)
+-----------------------------------------------------------------
+F30.process, 1024x768, every pixel warm (worst case for the Lab path),
+ISO 3200 with noise and blur: 424 ms. A 2048x1536 capture is about 4x that
+in the worst case; typical photos (fewer warm pixels, no blur at low ISO)
+are faster. Not measured on the iPhone.
+
+7. Revision f30proto-prev-20261225-h: framing crop, anchor 255, shadow blue lift
+------------------------------------------------------------------------------
+Deployed page checked at ?rev=9 (new code confirmed in the DOM).
+
+Framing crop F30.crop(vw, vh) -> {sx, sy, sw, sh}:
+  4032x3024 (iPhone photo, 4:3) -> 2688x2016 at (672, 504)
+  1920x1080 (16:9 stream)       ->  960x720  at (480, 180)
+  1080x1920 (portrait stream)   ->  720x540  at (180, 690)
+  1600x1200 (test file)         -> 1067x800  at (267, 200)
+Photo path end to end (synthetic 1600x1200 JPEG put into the file input):
+  result 1067x800, title 4:2:2, file 9 KB, 577 ms, image decoded 1067x800.
+
+Tone with anchor 255 (20 Kodak steps, target Y' x 255 / 221.6):
+  max |error| 0.76 code.
+Grey ramp (input -> output): 0 -> 19, 60 -> 43, 128 -> 121, 240 -> 243,
+  250 -> 251, 255 -> 255. Bright input now reaches 251+ and clips.
+
+Colour (Lab LCh vs input, ISO 100, noise off):
+  red           dC +6.7 (+12 %)  dh +4.5   L* 41.3 -> 35.6   out 163,29,36
+  moderate red  dC +5.9 (+13 %)  dh +4.2   L* 51.3 -> 47.9   out 190,76,82
+  yellow        dC -6.5 ( -8 %)  dh +1.6   L* 80.7 -> 82.5   out 232,205,60
+  orange        dC -0.9 ( -1 %)  dh -0.3
+  light skin    dC +0.7 ( +3 %)  dh +0.6
+  dark skin     dC -2.0 (-11 %)  dh -2.4
+  neutral 5/6.5/8: dC 0.0, dh 0.0
+  neutral 3.5: out 67,67,69 (B/G 1.03); black: out 36,36,40 (B/G 1.11)
+Shadow blue lift on flat neutrals (no noise):
+  in 20 -> 20,20,23 (B/G 1.15)   in 40 -> 26,26,31 (B/G 1.19)
+  in 60 -> 43,43,47 (B/G 1.09)   in 80 -> 61,61,64 (B/G 1.05)   in 100 -> 87,87,87
+  Targets from the Kodak strip and both charts: B/G 1.14-1.21 at code 18-29,
+  1.10-1.14 at code 34-46, 1.05 at code ~63, 1.00-1.02 above code 80.
+Noise (flat fields, noise on):
+  in 28 -> code 20.2: ISO 100 0.94/0.90 | 1600 2.62/2.05 | 3200 4.29/2.64
+  in 100 -> code 86.9: ISO 100 0.90/0.87 | 1600 2.52/1.96 | 3200 4.13/2.55
+  in 150 -> code 147.2: ISO 100 0.59/0.66 | 1600 1.58/1.36 | 3200 2.59/1.74
+  in 220 -> code 225: 0 at all ISO (fade ends at 225)
+Speed: 392 ms for 960x720 worst case (every pixel warm), desktop Chromium.
+Layout at 932x430 (phone landscape): scroll 932x430, stage 628x308 in view,
+shutter at 756..816 x 239..299, details panel ends at 411.
+
+8. Not checked yet
+------------------
+- Live camera and saved JPEG on the real iPhone (user testing in progress).
+- Any real photo through the prototype compared with an F30 photo of the
+  same scene (no paired set yet).
+- The Lab colour path with a real chart photo through the prototype.
+- Live camera crop and 4:3 preview on the iPhone (the file path was checked
+  end to end; the video path was only checked in code and by crop numbers).
+- Whether iOS returns a 4:3 stream for the new constraints (3840x2880,
+  aspect 4/3); if it returns 16:9, the preview crop comes from 1440x1080.
+
+9. Live preview size fix (rev -i, 2026-12-25)
+---------------------------------------------
+Bug seen on the iPhone (user screenshot): the live picture sat in the top-left
+corner of the 4:3 stage (live 720x540, 20 fps).
+Cause: the off-screen canvas pcanvas stayed at the browser default 300x150.
+sizeView() returned early when the view canvas was already 720x540, which is
+the normal case for 4:3 and 16:9 phone streams, so pcanvas was never sized.
+Every live frame was drawn into 300x150 and then pasted into 720x540.
+Check in a 390x844 viewport with a fake 1920x1080 stream (visible tab):
+  before: pctx drawImage logged target canvas 300x150; view content only in
+          the top-left 296x148 of 720x540 (same ratios as the phone picture).
+  after:  full 720x540 content, stage 358x269 CSS (4:3).
+Stream shapes after the fix (bright test frame fills the whole view in all
+three): 1920x1080 -> 720x540, 1080x1920 -> 720x540, 3840x2880 -> 720x540.
+Hosted rev /f30-camera?rev=10 checked: same full-frame result, 11 fps in the
+desktop test browser.
+
+10. Revision f30proto-prev-20261225-k: colour lightness, colour bands, shadow tint, noise kernel (2026-12-25)
+------------------------------------------------------------------------------------------------------------
+Hosted page checked at ?rev=12 (new code confirmed in the DOM: BAND_CF,
+"1.05 + iso.y * wL", "yc <= 20) tBG = 1.18", "kT = kT + (1 - kT) * sw").
+Tool: tools/f30_core_check.js extracts the page core and runs it in Node 24
+(same Lab maths as tools/chart_measure.py). Full output:
+experiments/prototype_core_check.txt; baseline (rev -i):
+experiments/prototype_core_check_before.txt.
+No paired F30/iPhone photo exists yet; all targets below are the measured F30
+references (two ColorChecker charts, Kodak strip, SLI ISO series).
+
+Change 1: lightness on coloured pixels. The neutral tone table darkened
+saturated chart patches (red L* 41.3 -> 35.6, blue 30.6 -> 23.1), while both
+F30 charts show colour patches at or above the published reference L*
+(red 43.1/50.2, blue 29.2/36.1). Saturated pixels now restore lost L* by
+linear-RGB saturation S: tone factor kT blends toward 1 as kT + (1-kT) x sw,
+sw = clamp((S-0.2)/0.5, 0, 1). Neutrals keep the measured table: grey ramp
+unchanged (0 -> 19, 20 -> 20,20,23, 40 -> 27,26,31, 60 -> 43,43,48,
+80 -> 62,61,65, 100 -> 87, 128 -> 121, 240 -> 243, 255 -> 255).
+
+Change 2: colour bands (Lab LCh, before tone). Lab stage now runs for all
+coloured pixels (the old r > g gate skipped cool hues). Bands are a hue lookup
+(0.5 deg steps) with chroma weight clamp((C-6)/8). Added where both charts
+agree on sign and rough size: orange hue 63.4 +5 % chroma; warm-yellow hue 80
++2 deg; dark warm hue 49.2 with L* < 50 +40 % chroma and -2.5 deg; light skin
+hue 51 with L* > 48 -4 deg; purple/magenta hue 330 +6 % chroma and +6 deg;
+bluish green hue 177 -8 % chroma and +10 deg; cyan hue 230 +6 % chroma and
++10 deg. Red and yellow bands unchanged.
+
+Colour result (output minus published reference; before = rev -i, after =
+rev -k; target = F30 multi | sli minus published reference):
+  patch         before dC / dh     after dC / dh      target dC / dh
+  red           +6.7 / +4.5        +14.1 / +5.3       +14.1..+14.6 / +4.4..+6.4
+  moderate red  +5.9 / +4.2        +8.9 / +4.5        +9.0..+10.8 / +3.5..+4.0
+  dark skin     -2.0 / -2.4        +6.0 / -0.6        +4.4..+7.7 / -1.0..+0.2
+  light skin    +0.7 / +0.6        +1.2 / -3.2        +0.6..+1.8 / -5.2..-1.9
+  orange        -0.9 / -0.3        +3.3 / +0.4        +2.6..+4.0 / -0.8..+4.0
+  yellow        -6.5 / +1.6        -7.5 / +2.5        -8.0..-7.7 / +1.1..+3.0
+  bluish green  +0.7 / -0.5        -2.5 / +9.9        -3.1..-2.2 / +10.0..+10.2
+  purple        -2.1 / -2.8        +1.0 / +4.5        -2.1..+3.7 / +2.0..+4.4
+  magenta       -3.0 / +0.3        +2.1 / +4.2        +3.7..+3.8 / +3.3..+3.7
+  cyan          -1.5 / -0.4        +1.8 / +9.9        +2.2..+2.3 / +12.9..+19.7
+  orange yellow -0.2 / +0.6        -0.9 / +2.3        -1.1..+2.2 / +0.7..+5.5
+Mean abs miss over the 14 chromatic patches: dC 5.71 -> 1.96, dh 4.29 -> 1.68.
+Still outside the chart range: purplish blue dC 0 vs +6.5..+7.4; blue dC 0 vs
++3.4..+4.0; blue sky dC 0 vs +2.5..+4.3; foliage dC -0.5 vs +0.8..+5.1 and
+dh +0.5 vs -4.0..-0.3; yellow green dC 0 vs -2.4..-1.9 and dh 0 vs +1.8..+3.0;
+green dh 0 vs +2.5; cyan dh +9.9 vs +12.9..+19.7; purple dh +4.5 vs +2.0..+4.4
+(0.1 over, from the 0.5 deg hue lookup). These patches sit in regions where the
+two charts scatter or disagree (blue-purple: +7.4/+6.5, -0.6/+0.6, -2.6/+0.6),
+so they were not forced.
+
+Change 3: shadow tint (white balance in shadows). Old: blue x (1 + 0.20 x
+(75-code)/60) on every pixel, no red axis change. New: near-neutral pixels
+(code spread <= 8, fading out to 20) below code 100 get R/G 1.01 and B/G from
+the measured target: 1.18 at code <= 20, 1.12 at 40, 1.06 at 60, 1.00 at 80.
+Flat fields (mean 8-bit output; the ratios are set before 8-bit rounding, so
+byte ratios read up to 0.04 high at low codes):
+  input 20,20,20     -> 20,20,23      R/G 1.01 B/G 1.18  target 1.14-1.21 (code 20)
+  input 40,40,40     -> 27,26,31      R/G 1.01 B/G 1.16  target 1.14-1.21 (code 26)
+  input 60,60,60     -> 43,43,48      R/G 1.01 B/G 1.11  target 1.10-1.14 (code 43)
+  input 80,80,80     -> 62,61,65      R/G 1.01 B/G 1.06  target ~1.05 (code 61)
+  input 120,120,120  -> 111,111,111   R/G 1.00 B/G 1.00  target 1.00-1.02
+  warm 23,21,20      -> 19,19,23      R/G 1.01 B/G 1.18  (was 21,19,21, R/G 1.11 B/G 1.11)
+  warm 39,38,37      -> 25,25,29      R/G 1.01 B/G 1.16  (was 25,25,28, R/G 1.00 B/G 1.12)
+  warm 67,66,66      -> 48,48,53      R/G 1.01 B/G 1.10  (was 49,48,52, R/G 1.02 B/G 1.08)
+  cool 20,21,25      -> 20,20,23      R/G 1.01 B/G 1.18  (was 19,20,28, R/G 0.95 B/G 1.40)
+  coloured 79,57,48  -> 84,55,43      spread 41 > 20: shadow tint not applied;
+                                         colour bands + L* restore act instead
+Warm shadow cast from the one iPhone photo is corrected to the F30 neutral axis
+(R/G ~1.01, B/G 1.14-1.21). Bright warm cast (white shirt B/G 0.90) is not
+changed: no measured F30 target for bright non-neutral light.
+
+Change 4: noise kernel. Old: sigmaY = iso.y (0.12 + 0.88 ww), sigmaC =
+iso.c (0.25 + 0.75 ww), ww = clamp((225-code)/145), zero above code 225.
+New: sigmaY = 1.05 + y*wL(code), sigmaC = 0.95 + c*wC(code); y = 0.10 / 0.06 /
+0.35 / 1.00 / 1.68 / 3.45 and c = 0.08 / 0.10 / 0.44 / 0.69 / 0.49 / 1.68 for
+ISO 100..3200. wL: 1 to code 85, 0.60 at 131, 0.25 at 182, 0.08 at 220, 0.05
+at 249+; wC: 1 to code 90, 0.45 at 131, 0.50 at 182, 0.55 at 280+. The floors
+1.05 / 0.95 are the measured flat bright-patch noise.
+Mean abs miss against the F30 mini-chart table (6 neutral patches per ISO):
+  ISO      luma before -> after      chroma before -> after
+  100      0.70 -> 0.19              0.57 -> 0.16
+  200      0.67 -> 0.16              0.70 -> 0.27
+  400      0.66 -> 0.15              0.65 -> 0.24
+  800      0.54 -> 0.13              0.75 -> 0.29
+  1600     0.67 -> 0.22              0.90 -> 0.41
+  3200     0.53 -> 0.20              0.75 -> 0.22
+Fixed: ISO 1600 dark chroma 2.03/2.04 -> 1.50/1.48 (target 1.44/1.48); noise
+above code 220 now 1.07-1.35 luma and 1.07-1.96 chroma (target at code 220:
+1.25-2.31, at 249: 1.15-2.36); ISO 3200 bright chroma 1.91/1.96 vs 1.85/2.09.
+Gaps left: ISO 1600 code 131 luma 2.09 vs 2.70; ISO 3200 code 131 luma 3.16
+vs 2.50; ISO 1600 bright chroma 1.28 vs 2.31 (code 220) and 1.29 vs 2.36 (code
+249); ISO 3200 code 80 chroma 2.65 vs 3.15; ISO 100 dark chroma 1.11 vs
+0.70-0.77; ISO 400 code 131 chroma 1.22 vs 1.98. The same-code targets of the
+single SLI frames scatter (for example ISO 1600 bright chroma 2.3 against
+ISO 3200 1.9-2.1), so the smooth kernel splits the difference.
+Limit: noise is added before 4:2:2/4:2:0 subsampling and before the browser
+JPEG encode, while the F30 targets are measured in its saved JPEG.
+
+Speed (desktop Chromium on the hosted rev ?rev=12, same machine as before):
+960x720 worst case (every pixel chromatic, ISO 3200, noise + blur) 503 ms;
+960x720 typical chromatic frame ISO 100 311 ms (before this revision 392 ms
+worst case; typical not recorded). Live preview on the hosted page with a fake
+1280x960 camera stream: 12 fps, view 720x540. Not measured on the iPhone.
+
+Checked on the hosted page (?rev=12): window.F30.process on warm dark
+23,21,20 -> 19,19,23; neutral 40 -> 27,26,31; red 175,54,60 -> 188,35,41;
+dark skin 115,82,68 -> 122,79,61, matching the Node harness.
+Not checked: real iPhone live view and saved JPEG after this revision; any
+paired F30 photo of the same scene.
+
+11. Revision f30proto-prev-20261225-l: F30 JPEG encoder (2026-12-25)
+--------------------------------------------------------------------
+Change: capture now writes JPEG with F30.encodeJPEG instead of the browser
+canvas encoder. Full numbers in experiments/f30_jpeg_encoder_audit.txt.
+Tools: node tools/f30_jpeg_check.js (sums, raw), python3
+tools/f30_jpeg_verify.py (basic, refs) with Pillow for decoding.
+
+Node harness (page core extracted from prototype/f30-camera.html):
+  node --check on the inline script: OK.
+  tools/f30_jpeg_check.js sums: all 20 table sets match the measured luma and
+  chroma sums (finest 68/67, coarsest 446/668).
+  tools/f30_jpeg_verify.py basic: PASS. Five encodes on four synthetic
+  images (333x221 smooth with colour bars, 256x256 noise texture, 64x48
+  flat patches, 240x320 portrait) and one forced set 5. Pillow reads the
+  files; size, layer (2x1 landscape / 2x2 portrait, Cb/Cr 1x1), quantisation
+  tables (equal to the library set), DRI 4 and decode all check out.
+  PSNR 39.5 dB flat, 40.6 dB portrait, 33.3 dB colour-bar image, 20.2 dB
+  random noise at the coarsest set; MAD 0.42-1.17 code on the non-noise
+  images.
+  Table choice on 8 decoded F30 reference photos at native size: mean |set
+  difference| 2.5 sets from the camera's own set, 5 of 8 within 2 sets;
+  outputs 3.81-4.20 bpp against camera files 3.78-4.27 bpp. Input there is
+  second-generation (already JPEG once), which flatters the encoder toward
+  finer sets; this is a limit of the check.
+  Capture path on the dog attachment crop scaled to 2048x1536 (Node 24,
+  desktop): ISO 100 -> set 3 (Q 80/118) 1,309,997 B 3.33 bpp, process
+  1363 ms + encode 592 ms; ISO 1600 -> set 8 (115/170) 1,548,899 B 3.94 bpp,
+  1667 + 986 ms; ISO 3200 -> set 17 (189/279) 1,614,330 B 4.11 bpp,
+  1785 + 1526 ms. Pillow reads all three as 2048x1536 4:2:2 with the
+  reported luma table.
+  tools/f30_core_check.js all: the ramp, colour and shadow tables are
+  unchanged from rev -k; the noise numbers move by 0.01 code between runs
+  (random generator), as before.
+Hosted check (preview ?rev=13, desktop Chromium): DOM has F30_Q;
+window.F30.encodeJPEG works; synthetic 320x240 -> set 3/20 (80/118) 4:2:2
+DRI 4, 35,104 B 3.66 bpp, 82 + 41 ms. Fake 1280x960 camera stream -> live
+720x540 (6 fps in this run) -> shutter -> result title "F30 output · ISO 100
+· look 100% · 853×640 · 4:2:2 · F30 Q set 3/20", 233,428 B, 3.4 bits/px, Q
+sum 80/118; the saved blob parses to DQT 80/118/118, DRI 4, SOF0 853x640
+with Y 2x1 and Cb/Cr 1x1, and createImageBitmap decodes it (853x640).
+Synthetic 2048x1536: set 3/20, 1,537,137 B, 3.91 bpp, process 1294 ms +
+encode 992 ms (desktop). The about panel shows the new JPEG text.
+12. Revision f30proto-prev-20261225-m: encoder review (2026-12-25)
+---------------------------------------------------------------------
+Change: dead code removed from prototype/f30-camera.html. Removed the
+unused chromaSubsample helper and its window.F30 export; removed the unused
+opts.mode and opts.restart overrides (layout 4:2:2 landscape / 4:2:0
+portrait and DRI 4 are fixed as measured); removed unused width and height
+fields from the encodeJPEG result; showResult uses jpg.bytes instead of a
+second byte-count argument; emitBlock is shorter. No rendered pixel and no
+JPEG byte changes.
+Checks after the edit: inline script node --check OK; node
+tools/f30_jpeg_check.js sums OK (all 20 sets); python3
+tools/f30_jpeg_verify.py basic PASS, same bytes per case as rev -l (for
+example smooth 333x221 19,716 B, PSNR 33.29 dB, MAD 1.17; portrait 12,403 B)
+and forced set 5 OK; python3 tools/f30_jpeg_verify.py refs 8 gives the same
+sets and bytes as rev -l (ir_MULTI2848F set 3 3,066,519 B; pb_16 set 1
+3,189,247 B; pb_15 set 7 3,159,775 B; ir_SLI0100 set 8 3,188,696 B; pb_08 set
+9 3,195,592 B; pb_30 set 9 3,147,576 B; pb_04 set 16 3,173,473 B; ir_FAR2848
+set 20 2,894,366 B); node tools/f30_core_check.js all ramp, colour and
+shadow rows identical to rev -l, noise varies by 0.01 code as before.
+Hosted check: see experiments/experiment-log.md E15.
+
+Not checked: the encoder in Safari on the real iPhone (speed, saved file,
+Share sheet), EXIF output, and any paired F30/iPhone photo. Production not
+published.
+13. Revision f30proto-prev-20261225-n: camera-fit interface (2026-12-25)
+-----------------------------------------------------------------------
+Change: UI and CSS of prototype/f30-camera.html only, after the user's
+reference image. Rendering core and JPEG encoder are untouched. The page is
+a full-screen camera body (fixed to the screen, no page scroll, safe-area
+padding). Layout: top deck with round ISO and Info buttons on the left, a
+ridged grip in the centre (hold to see the original), and a recessed power
+knob on the right with a live LED; middle 4:3 viewfinder with a thirds
+grid; bottom deck with a photo-file button and round thumbnail on the left,
+a round shutter with a centre cross and four tick marks in the centre, and
+a ridged Look wheel on the right (drag or arrow keys). The ISO popover
+opens over the viewfinder; the notes open as a bottom sheet; the result
+card, compare toggle and save path are unchanged.
+Checks after the edit: inline script node --check OK; all ids used by the
+script exist; node tools/f30_core_check.js all ramp, colour and shadow rows
+identical to rev -m, noise varies by 0.01 code as before; node
+tools/f30_jpeg_check.js sums OK (20 sets); python3 tools/f30_jpeg_verify.py
+basic PASS.
+Hosted check (preview ?rev=15, desktop Chromium, viewport 390x844): page
+390x844, no scroll; viewfinder 364x273 at (13,296); top deck 10..145 px;
+bottom deck 719..844 px. Fake 640x480 camera stream: power knob starts the
+camera, live 427x320 at 17 fps, knob has class live and aria-pressed true;
+shutter gives "F30 output · ISO 100 · look 100% · 427×320 · 4:2:2 · F30 Q
+set 3/20", file 56 KB, 3.4 bits/px, Q sum 80/118; thumbnail shows the
+result. Look wheel ArrowDown twice -> 90 %, aria-valuenow 90. ISO popover
+opens; chip 800 sets caption "ISO 800" and closes the popover. Info sheet
+opens and closes. Thumbnail reopens the result. Power knob stops the camera
+(status "camera off", shutter disabled, LED off). No console errors.
+Not checked: the page in Safari on the real iPhone (layout, touch on the
+wheel and grip, capture speed), the landscape layout on a device, and any
+paired F30/iPhone photo. Production not published.
+
+-----------------------------------------------------------------------
+14. Debug state (rev -p, preview ?rev=17)
+-----------------------------------------------------------------------
+Change: prototype/f30-camera.html UI and debug code only; rendering core
+and JPEG encoder untouched. The Info sheet now has a "Debug state: how this
+photo was taken" block: a scrollable JSON readout and Copy JSON, Save .json
+and Refresh buttons. window.F30Debug exposes state(), text(), elements()
+and variables(). Each capture builds a lastCapture record and adds a line to
+a 5-entry history saved in localStorage key f30debug:v1.
+Record fields: source (kind "live camera" or "photo file"; for live: track
+label and getSettings width/height/frameRate/facingMode/aspectRatio/
+resizeMode, requested constraints, stream size, preview size, frames
+processed, measured fps, compare-held flag; for a file: name, type, size,
+lastModified, decoded size and EXIF read from the file bytes: Make, Model,
+Software, LensModel, ExposureTime, FNumber, ISO, FocalLength,
+DateTimeOriginal, PixelXDimension, PixelYDimension, Orientation,
+ColorSpace), crop input rect and scale, output width/height, settings (iso,
+lookPercent, lookStrength, noise), encode (qset, sets, sumY, sumC, mode,
+dri, stride, bytes, bitsPerPixel), timingMs (process, encode, total),
+fileName, coreExports. Snapshot also has variables (running, busy,
+showOrig, iso, lookStrength, lookPercent, fps, framesProcessedTotal,
+liveInfo, stream tracks, lastResult, page URL/rev, coreExports), elements
+(btnPower, btnIso, isoCap, isoPop, isoChips, btnInfo, sheet, btnCompare,
+btnShutter, lookWheel, strengthVal, file, thumb, result, badge, statusL,
+statusR, vfEmpty, video, view, pcanvas, stage, screen, app, dbgOut, with
+rects where useful) and env (userAgent, platform, language, viewport,
+screen, dpr, orientation, secureContext, cameraApi, standalone).
+EXIF reader check in Node (same code as page): hand-made EXIF JPEG gives
+Make Apple, Model iPhone 17 Pro Max, Software 17.2, exposure 1/60 s,
+fNumber 1.78, ISO 80, DateTimeOriginal 2026:12:25 10:11:12, focalLengthMm
+6.76, LensModel "iPhone 17 Pro Max back triple camera 6.765mm f/1.78";
+reference/raw/f30_ir_HOUSE.jpg gives Make FUJIFILM, Model FinePix F30,
+exposure 1/42 s, fNumber 3.7, ISO 100, focalLengthMm 14.1, 2848x2136; a
+JPEG without EXIF gives null. The first deploy (rev -o) resolved inline
+EXIF values at the wrong offset (only the IFD0 strings parsed); fixed
+before this section.
+Hosted check (preview ?rev=17, desktop Chromium, viewport 390x844): Info
+button opens the sheet with the debug block (2896 chars before any
+capture); Save .json link is a blob URL. Fake 640x480 stream: shutter ->
+lastCapture.source.kind "live camera", track {width 640, height 480,
+frameRate 30, resizeMode none, deviceId prefix}, streamSize [640,480],
+cropInput {sx 107, sy 80, sw 427, sh 320}, output 427x320, settings {iso
+100, lookPercent 100, lookStrength 1, noise true}, encode {qset 1, sets
+20, sumY 68, sumC 67, mode 422, dri 4, stride 4, bytes 69933,
+bitsPerPixel 4.09}, timingMs {process 55, encode 33, total 96}, frames 51;
+variables show running true, stream active, lastResult has F30 and orig,
+page rev 17; elements show btnPower live/pressed, status live 427x320 at
+17 fps, result title "F30 output · ISO 100 · look 100% · 427×320 · 4:2:2 ·
+F30 Q set 1/20", view 427x320, video 640x480. Photo-file path with a test
+JPEG carrying EXIF (RGB 320x240): kind "photo file", file IMG_0001.JPG
+1486 B, decoded [320,240], EXIF Make Apple, Model iPhone 17 Pro Max,
+Software 17.2, LensModel "iPhone 17 Pro Max back triple camera 6.765mm
+f/1.78", exposure 1/60 s, fNumber 1.78, ISO 80, focalLengthMm 6.76,
+DateTimeOriginal 2026:12:25 10:11:12; output 213x160; history shows both
+captures; localStorage holds the record; debug readout contains "photo
+file" and the EXIF model. No console errors.
+Not checked: the Info sheet, Copy JSON and Save .json buttons in Safari on
+the real iPhone (clipboard and share sheet behaviour), and a real iPhone
+photo file with its own EXIF through the page. Production not published.
+
+-----------------------------------------------------------------------
+15. Debug JSON from the iPhone and landscape camera-back layout (rev -q, preview ?rev=18)
+-----------------------------------------------------------------------
+Observation from the user's debug JSON (real iPhone, page preview without
+rev param): iPhone Safari, iOS 18.7, Safari 27.2, standalone, landscape,
+viewport 956x440, screen 440x956, dpr 3. Capture path live camera, track
+"Back Triple Camera" 3840x2880 at 30 fps, preview 720x540 at 12 fps, crop
+{sx 640, sy 480, sw 2560, sh 1920} scale 0.8, output 2048x1536. ISO 100,
+look 100 %, noise true. Encode: F30 Q set 8/20 sum 115/170, 4:2:2, DRI 4,
+stride 4, 1636218 B, 4.16 bits/px. Timing: process 323 ms, encode 428 ms,
+total 831 ms. No EXIF (live stream path).
+Change: landscape CSS in prototype/f30-camera.html only (rendering core,
+encoder and JS untouched). Landscape now uses a camera-back grid: the
+viewfinder stays left and spans both rows; the controls sit in a right
+column clamp(260px, 38vw, 380px), with the top deck (ISO, Info, grip, power
+knob) at the top and the bottom deck (file button, thumbnail, shutter, Look
+wheel) at the bottom, wheel at the far right. Portrait layout unchanged.
+Hosted check (preview ?rev=18, desktop Chromium, fake 1280x960 stream, no
+console errors): at 956x440 viewport 956x440 with no scroll; screen 557x418
+at (14,11); right column x 583..946; top deck at (583,6) size 363x54;
+shutter 97x97 at (716,335); wheel 40x72 at (904,348); file button 42x42 at
+(585,362); thumb 37x37 at (633,365). The screen ends at x 571, left of the
+shutter at x 716. Shutter click gave "F30 output · ISO 100 · look 100% ·
+853×640 · 4:2:2 · F30 Q set 1/20" and opened the result card. At 844x390:
+screen 487x365 at (14,12), shutter 86x86 at (631,296), wheel at (792,303),
+all controls inside the viewport, no scroll. At 390x844 portrait: screen
+366x275 at (12,295), top deck at (12,10) size 366x135, bottom deck at
+(12,719) size 366x115, shutter 113x113 at (138,719), no scroll. Not checked:
+this landscape layout in Safari on the real iPhone. Production not
+published.
+
+-----------------------------------------------------------------------
+16. Revision -r: portrait crop kept, black floor removed (2026-12-25)
+-----------------------------------------------------------------------
+Change (prototype/f30-camera.html core and crop only; encoder untouched; the
+Info sheet text for tone and framing updated):
+1. f30Crop keeps the source orientation. Portrait source -> 3:4 frame, centre
+   2/3 (vw 2/3, vh gives ch = min(vh, vw*4/3), cw = ch*0.75). Landscape as
+   before. sizeView sets .screen --ar from the canvas aspect; stopCamera
+   resets it to 1.3333.
+2. Removed FLOOR / FLOOR_LIN. curveCode below the darkest Kodak step
+   (r 0.01259, code 17.8) follows the measured shadow slope in linear light
+   (L ~ r^1.03) to zero light: zero light -> code 0. Table above unchanged.
+
+Checks after the edit:
+  inline node --check: OK.
+  node tools/f30_core_check.js all (exit 0):
+    grey ramp: 0 -> 0,0,0; 20 -> 13,13,15; 40 -> 27,26,31; 60 -> 43,43,48;
+    80 -> 62,61,65; 100 -> 87; 128 -> 121; 150 -> 147; 180 -> 184;
+    200 -> 205; 220 -> 225; 240 -> 243; 250 -> 251; 255 -> 255.
+    colour: mean abs miss dC 1.96, dh 1.68 (unchanged; black patch and dark
+    neutrals are above the changed step).
+    shadow tint: 20,20,20 -> 13,13,15 (R/G 1.00, B/G 1.15); 28,28,28 ->
+    19,19,23 (1.00 / 1.21); 40,40,40 -> 27,26,31; 60 -> 43,43,48; 80 ->
+    62,61,65; 120 -> 111,111,111; warm 23,21,20 -> 13,13,16; coloured
+    79,57,48 -> 84,55,43 (unchanged). Ratios are set before 8-bit rounding;
+    at code 13 one code is 0.08 of the ratio.
+    noise ISO 100 / 3200 mean abs miss Y 0.18 / 0.19, C 0.16 / 0.22 (random
+    run, same as before).
+  node tools/f30_jpeg_check.js sums: all 20 sets match.
+  python3 tools/f30_jpeg_verify.py basic: PASS (240x320 portrait 4:2:0,
+  12,403 B, PSNR 40.56 dB; other cases same as before).
+  Core + crop audit in Node (page code):
+    3024x4032 -> crop 2016x2688 -> save 1536x2048 portrait, encode mode 420
+    4032x3024 -> crop 2688x2016 -> save 2048x1536 landscape, mode 422
+    1080x1920 -> 720x960 portrait; 3840x2880 -> 2560x1920; 1920x1080 ->
+    960x720; 2136x2848 -> 1424x1899 portrait; 2848x2136 -> 1899x1424.
+    Dark flat fields, noise off: 0 -> 0,0,0; 2 -> 1,1,1; 4 -> 2,2,3;
+    8 -> 4,4,5; 12 -> 6,6,8; 16 -> 9,9,10; 20 -> 13,13,15; 24 -> 16,16,19;
+    28 -> 19,19,23; 30 -> 21,21,24; 37 -> 24,24,28; 40 -> 27,26,31.
+    Noise on ISO 100 (64x64 mean): 0 -> 0.5,0.5,0.5; 4 -> 2.5,2.4,2.9;
+    8 -> 4.0,4.0,4.7; 12 -> 6.5,6.5,7.6; 20 -> 12.8,12.7,14.9;
+    28 -> 19.3,19.1,22.6.
+Hosted check after preview redeploy (requestId f30-proto-prev-20261225-r-01,
+preview only; page ?rev=19, desktop Chromium, 390x844): window.F30 keys
+process, encodeJPEG, Q, ISO, curveCode, crop. crop 3024x4032 -> 2016x2688 at
+(504,672); 4032x3024 -> 2688x2016 at (672,504); 2136x2848 -> 1424x1899;
+1080x1920 -> 720x960; 3840x2880 -> 2560x1920. Event process dark flat:
+0 -> 0,0,0; 8 -> 4,4,5; 12 -> 6,6,8; 20 -> 13,13,15; 28 -> 19,19,23. Fake
+720x960 portrait camera stream: live view 480x640; .screen box 366x488 at
+(12,188), --ar 0.7500; shutter -> "F30 output · ISO 100 · look 100% ·
+480×640 · 4:2:0 · F30 Q set 1/20", 121,667 B, 3.17 bpp, process 98 ms,
+encode 79 ms; power off -> view 720x540 and --ar 1.3333. No console messages.
+Not checked: the page in Safari on the real iPhone (portrait preview box,
+portrait save as 4:2:0, Share sheet). Production not published.
+
+-----------------------------------------------------------------------
+17. Revision -s: high-ISO blur scaled with image size (2026-12-25)
+-----------------------------------------------------------------------
+Change (prototype/f30-camera.html, process only): blur sigma = iso.blur *
+max(w, h) / 2048 (BLUR_REF = capture long side where the sigma was set),
+skipped when sigma <= 0.05. ISO 1600: 0.55 px at 2048, 0.19 px at 720.
+ISO 3200: 1.1 px at 2048, 0.39 px at 720. Kernel unchanged.
+
+Checks after the edit:
+  inline node --check: OK.
+  node tools/f30_core_check.js all (exit 0): grey ramp unchanged (0 -> 0,0,0;
+  20 -> 13,13,15; 40 -> 27,26,31; 128 -> 121; 255 -> 255); colour mean abs
+  miss dC 1.96, dh 1.68; noise mean abs miss Y 0.19/0.16/0.15/0.13/0.23/0.19,
+  C 0.16/0.27/0.25/0.29/0.40/0.21 for ISO 100..3200 (same as before within
+  noise randomness).
+  node tools/f30_jpeg_check.js sums: all 20 sets match.
+  python3 tools/f30_jpeg_verify.py basic: PASS.
+  Blur scale test (vertical step edge 60 -> 190, noise off; sigma of the
+  edge derivative, baseline 0.50 px at ISO 100):
+    ISO 3200 2048x1536: 1.06 px (0.052 % of long side)
+    ISO 3200 720x540:   0.27 px (0.037 %)  [before: 1.10 px, 0.153 %]
+    ISO 3200 480x640:   0.19 px (0.039 %)
+    ISO 1600 2048x1536: 0.53 px (0.026 %)
+    ISO 1600 720x540:   ~0 px (requested 0.19 px, below the pixel grid)
+  Limit: the point-sampled kernel under-applies small sigma (about 70 % of
+  the requested value at 720 px ISO 3200), so the preview is now slightly
+  less blurred than the capture relative to the frame, not more.
+Not checked: real iPhone preview and capture at ISO 3200. Preview not
+redeployed (still rev -r). Production not published.
+
+-----------------------------------------------------------------------
+18. Revision -t: chroma-blob noise with per-cell variance scale (2026-12-26)
+-----------------------------------------------------------------------
+Change (prototype/f30-camera.html, process only): chroma noise is generated
+on two coarse grids (`chromaField(w,h,cell)`) and interpolated bilinearly,
+so it forms soft colour blobs. cell = max(1, round(4 * long side / 2048)) px
+(4 px at the 2048 px capture, 1 px at 720 px preview). Node gaussians scaled
+by 1/v, v = mean((1-f)^2 + f^2) over the cell fractions, for unit sigma
+(cell 1: 1.0, 2: 1.333, 4: 1.4545, large: 1.5). Luma noise unchanged.
+Reason: white per-pixel chroma noise was almost removed by the F30 chroma
+tables (saved/pre sigma 0.09-0.16 at typical photo sets); 4 px blobs survive
+(saved/pre 0.98-1.14). See E22 and experiments/noise_roundtrip.txt.
+
+Checks after the edit (variance fix; the first attempt with a fixed x1.5
+scale was not kept):
+  inline node --check: OK.
+  node tools/f30_core_check.js all (exit 0): grey ramp and colour unchanged
+  (colour mean abs miss dC 1.96, dh 1.68); noise mean abs miss Y 0.14-0.23,
+  C 0.21-0.41 for ISO 100..3200 (same range as before; 96x96 fields are
+  cell 1, so this check does not exercise the blob shape).
+  node tools/f30_jpeg_check.js sums: all 20 sets match.
+  python3 tools/f30_jpeg_verify.py basic: PASS.
+  Saved-file noise, 2048x384, 3 reps per cell, 4:2:2 landscape, mean abs
+  miss against the F30 mini-chart neutral targets:
+    ISO | pre-JPEG Y  C  | saved JPEG Y  C
+    100 |   0.19  0.16   |    0.17  0.18
+    200 |   0.16  0.27   |    0.11  0.24
+    400 |   0.14  0.25   |    0.11  0.21
+    800 |   0.13  0.29   |    0.13  0.26
+   1600 |   0.23  0.40   |    0.22  0.40
+   3200 |   0.18  0.21   |    0.27  0.27
+  Saved chroma miss was 0.85-1.05 code before the blob change.
+  Limit: the lab renders under 2048 px use cell 1-2; the blob shape and cell
+  size are an ASSUMPTION (F30 chroma noise measured as flat-patch sigma).
+
+-----------------------------------------------------------------------
+19. Revision -t: sRGB ICC profile in the JPEG (2026-12-26)
+-----------------------------------------------------------------------
+Change (encoder header only): 588-byte littleCMS built-in sRGB ICC profile
+(base64 const `ICC_SRGB`) in one APP2 chunk right after APP0 JFIF in
+`buildHeader`; marker "ICC_PROFILE\0", sequence 1/1. File +~600 bytes.
+Reason: E20 showed iOS Files listed a saved page photo as "Display P3"; the
+file had no profile. The reference F30 files have no ICC.
+
+Checks after the edit:
+  Pillow/ImageCms: profile 588 B reads "sRGB built-in"; decoded pixels
+  identical to the untagged output; layer 4:2:2.
+  node tools/f30_jpeg_check.js sums: all 20 sets match.
+  python3 tools/f30_jpeg_verify.py basic: PASS, same bytes / PSNR / MAD per
+  case (smooth 333x221 20,322 B PSNR 33.29 dB MAD 1.17; portrait 240x320
+  13,009 B PSNR 40.56 dB MAD 0.74; etc.).
+  python3 tools/f30_jpeg_verify.py refs 8: same sets and bytes within
+  rounding (pb_15 set 7; ir_FAR2848 set 20, 2,894,972 B; pb_08 set 9,
+  3,196,198 B).
+  Not checked: the saved file on the real iPhone (Files info panel, Share
+  path). The E20 rewrite question stays open.
+
+-----------------------------------------------------------------------
+20. Hosted check of rev -t (?rev=20) and real-photo lab (2026-12-26)
+-----------------------------------------------------------------------
+Preview redeployed: requestId f30-proto-prev-20261225-t-01, preview only
+(succeeded). Hosted check, desktop Chromium, 390x844 viewport, page ?rev=20:
+  window.F30 keys: ISO, Q, crop, curveCode, encodeJPEG, process.
+  Dark flat fields (process, noise off): 0 -> 0,0,0; 8 -> 4,4,5; 12 -> 6,6,8;
+  20 -> 13,13,15; 28 -> 19,19,23 (same as rev -r).
+  Noise on, ISO 3200, 96x96 flat 20: mean luma 12.95.
+  320x240 synthetic encode: set 19/20, 74,370 B, 4:2:2; bytes FF D8 FF E0
+  (JFIF 1.01) then FF E2 with "ICC_PROFILE".
+  Fake 720x960 portrait camera stream: status "live 720×960 · look 100% ·
+  ISO 100"; shutter -> "F30 output · ISO 100 · look 100% · 480×640 · 4:2:0 ·
+  F30 Q set 1/20"; blob 131,748 B; APP2 ICC found; SOF 3 components with
+  2x2 / 1x1 / 1x1 sampling. No console messages.
+  Not checked: real iPhone Safari (saved file ICC display, Share/Save).
+
+Real-photo lab (tools/f30_lab.py, rev -t, noise on):
+  night_yard input 1102x817 -> crop 726x545 at (188,136) -> output 726x545,
+  ISO 100 set 14/20 sums 141/223 4:2:2 204,703 B 4.14 bpp (process 160 ms,
+  encode 135 ms); luma p1/p50/p95 17.9/68.4/194.5 -> 12.1/60.3/197.7; dark
+  neutral band 18-29 B/G 0.756 -> 1.072; ISO 3200 set 19/20 sums 300/444
+  4:2:2 206,158 B 4.17 bpp; clip_lo_4 0.07 -> 0.52 %, luma <= 8: 0 -> 0.9 %.
+  dog_yard input 1280x960 -> crop 853x640 at (214,160) -> output 853x640,
+  ISO 100 set 3/20 sums 80/118 4:2:2 267,088 B 3.91 bpp; luma p1/p50
+  17.6/30.9 -> 9.8/22.1; dark band 18-29 B/G 1.232 -> 1.175.
+  Comparison sheets viewed: no visible artefacts; output darker shadows,
+  deeper blacks, slightly richer greens. Not a paired F30 scene.
+  2048x1536 Node timing (night yard upscaled): ISO 100 process 1212 ms +
+  encode 681 ms, set 4, 1,631,323 B; ISO 1600 1637 + 1129 ms, set 13;
+  ISO 3200 1755 + 1405 ms, set 18, 1,501,947 B.
+  Outputs: experiments/lab/ (inputs, _in, _f30_iso, _cmp_iso, txt log).
+  Open: sharpening measurement failed again (SLI patch gaps); blue/green
+  colour bands rejected (charts conflict). Production not published.
+
+-----------------------------------------------------------------------
+21. Revision -u: basic EXIF in the JPEG (2026-12-26)
+-----------------------------------------------------------------------
+Change (encoder header only): APP1 Exif 2.2 segment right after SOI, before
+APP0 JFIF and APP2 ICC, as in the F30 files (their APP1 is the first segment).
+Little-endian TIFF, two IFDs. IFD0: Make "FUJIFILM", Model "FinePix F30",
+Software "F30 prototype", DateTime (capture time, local time); Exif IFD:
+ISOSpeedRatings (selected ISO), ExifVersion "0220", DateTimeOriginal,
+DateTimeDigitized, ColorSpace 1 (sRGB). No exposure, lens or orientation
+fields: the exposure is the phone's. Segment 244 bytes; file +244 B.
+
+Checks after the edit:
+  Inline node --check OK.
+  node tools/f30_core_check.js all: exit 0; colour miss dC 1.96 / dh 1.68
+  unchanged; noise misses within the earlier ranges (mean abs miss Y 0.18,
+  C 0.21 at the noise check).
+  node tools/f30_jpeg_check.js sums: OK, all 20 sets match.
+  python3 tools/f30_jpeg_verify.py basic: PASS (now also checks EXIF Make,
+  Model, Software, three date strings, ISO, ExifVersion, ColorSpace and the
+  segment order APP1, APP0, APP2; extra case with ISO 3200). Sizes:
+  smooth 333x221 20,568 B; portrait 240x320 13,255 B; flat 64x48 1,630 B;
+  PSNR and MAD unchanged (33.29 dB / 1.17; 40.56 dB / 0.74).
+  python3 tools/f30_jpeg_verify.py refs 8: same sets; bytes +244 B each
+  (for example pb_15 set 7 3,160,627 B; ir_FAR2848 set 20, 2,895,218 B).
+  Pillow dump of a 96x64 ISO 1600 encode: segments E1(244) Exif, E0(16),
+  E2(604), DB, DD, C0; Make 'FUJIFILM', Model 'FinePix F30', Software
+  'F30 prototype', DateTime/DateTimeOriginal/DateTimeDigitized
+  '2026:12:26 19:01:25' (local time), ExifVersion b'0220', ColorSpace 1,
+  ISOSpeedRatings 1600; ICC present; Pillow verify OK.
+
+Hosted preview redeployed: requestId f30-proto-prev-20261226-u-01, preview
+only (succeeded). Hosted check, desktop Chromium, page ?rev=21:
+  window.F30 keys: process, encodeJPEG, Q, ISO, curveCode, crop.
+  Direct 320x240 encode with ISO 800: bytes start FF D8 FF E1 00 F4 45 78
+  69 66 00 00 49 49 2A 00; EXIF reads FUJIFILM / FinePix F30 / F30
+  prototype / date 2026:12:26 19:02:00; ISO tag 800; segments APP1, APP0,
+  APP2 ICC.
+  Fake 720x960 portrait camera stream, ISO 400 chosen: status ISO 400;
+  shutter -> "F30 output · ISO 400 · look 100% · 480×640 · 4:2:0 · F30 Q set
+  1/20"; blob 141,927 B; EXIF ISO 400, same camera name and date
+  2026:12:26 19:02:04; APP1 first. Console: no messages.
+  Not checked: real iPhone Safari (Files info EXIF display, Share/Save
+  rewrite question from E20 stays open).
+
+-----------------------------------------------------------------------
+22. Real app photo from the phone, saved through iOS Photos (E26, 2026-12-26)
+-----------------------------------------------------------------------
+Input: user attachment from the real iPhone 17 Pro Max preview app, sent
+after saving to iOS Photos (465,767 B; copy in
+experiments/lab/inputs/app_photo_photos_1600x1200.jpg).
+File probe (FACT):
+  1600x1200 baseline JPEG. APP0 JFIF 1.01 density 72, APP1 Exif 64 B
+  (big-endian, ExifImageWidth 1600 + ExifImageHeight 1200 only), APP13
+  "Photoshop 3.0" 8BIM, APP2 ICC_PROFILE 588 B, SOF0 4:2:0, 4 Huffman
+  tables, DQT Y sum 378 / C sum 614, DRI 100, SOS.
+  ICC is byte-identical to the prototype ICC_SRGB (sha256 88e0ea28...).
+  Quant sums are not an F30 library set; the prototype writes 4:2:2 for
+  landscape, DRI 4, JFIF density 1/1, and the rev -u EXIF.
+Result: the photo passed through the prototype encoder (sRGB ICC match),
+but the Photos save chain re-encoded it (other tables, 4:2:0, DRI 100) and
+replaced the EXIF, so the prototype date/ISO/camera-name EXIF did not
+survive this path.
+Content: mean RGB 98.6/97.3/93.1; luma p1/p50/p95/p99 2.0/79.7/221.0/232.2;
+max >= 254: 0.01 %; max <= 2: 0.79 %; mean saturation 0.157. Full frame
+viewed only; no 100 % crop check.
+Not checked: direct saved file bytes (E25 EXIF), real-device noise or
+sharpening, rendering match (no same-scene iPhone original), which step
+shrank 2048x1536 to 1600x1200.
+
+-----------------------------------------------------------------------
+23. Revision -v: saved-file check text in the Info sheet (2026-12-26)
+-----------------------------------------------------------------------
+Change (prototype/f30-camera.html, UI/debug only, core untouched):
+jpegCheck(u8) reads the encoder output: byte count, segment markers with
+lengths, readExif on the bytes; stored as lastCapture.fileCheck. Info sheet
+adds "Saved file check" with 3 text lines and a "Copy file check" button.
+readExif adds ExifVersion (type 7, 4 chars).
+Reason: E26 showed the chat attach picker on the phone takes text, not
+JPEG; the Photos copy loses the EXIF and changes the bytes.
+Checks: inline node --check OK; f30_core_check.js all exit 0; f30_jpeg_
+verify.py basic PASS (bytes and PSNR/MAD unchanged).
+Hosted preview f30-proto-prev-20261226-v-01 (preview only, succeeded),
+?rev=22, fake 720x960 stream, ISO 400: fileOut "bytes 132272; segments
+E1(244) E0(16) E2(604) DB(132) DD(4) C0(17) C4(418); exif Make=FUJIFILM ;
+Model=FinePix F30 ; Software=F30 prototype ; DateTime=2026:12:26 19:20:05 ;
+ISO=400 ; ExifVersion=0220 ; DateTimeOriginal=2026:12:26 19:20:05 ;
+ColorSpace=1"; Copy button present; console empty.
+Not checked: real iPhone Safari layout and clipboard copy.
+
+-----------------------------------------------------------------------
+24. Real iPhone readback of the saved-file check (E28, 2026-12-26)
+-----------------------------------------------------------------------
+Text copied from the Info sheet "Copy file check" on the iPhone 17 Pro Max
+(page ?rev=22):
+  bytes 1653224
+  segments E1(244) E0(16) E2(604) DB(197) DD(4) C0(17) C4(418)
+  exif Make=FUJIFILM ; Model=FinePix F30 ; Software=F30 prototype ;
+  DateTime=2026:12:26 19:24:48 ; ISO=100 ; ExifVersion=0220 ;
+  DateTimeOriginal=2026:12:26 19:24:48 ; ColorSpace=1
+Result screen screenshot from the phone: ISO 100, look 100 %, 2048x1536,
+4:2:2, Q set 4/20, Q sum 83/118, 4.2 bits/px.
+Local Node check: 2048x1536 landscape encode gives the same header
+E1(244) E0(16) E2(604) DB(197) DD(4) C0(17) C4(418) (DB(197): 3 tables).
+PASS: APP1 Exif first, date/ISO/camera name read back correctly on the
+real device. Not checked: the file bytes outside the browser; the Photos
+copy loses the EXIF (E26); rendering match (no paired original).
+
+-----------------------------------------------------------------------
+25. Playback roll and Save (E29, rev -w, 2026-12-26)
+-----------------------------------------------------------------------
+UI only; core unchanged (f30_core_check all exit 0, f30_jpeg_verify.py basic
+PASS, inline node --check OK).
+Hosted preview ?rev=23, fake canvas stream, desktop Chromium:
+- two captures (ISO 400, ISO 100) -> roll open "2 / 2" on the newest photo.
+- scroll to first slide -> "1 / 2" + ISO 400 title.
+- tap photo -> original input, "Showing: original input"; tap back.
+- Escape and X close the roll; thumbnail reopens at the latest photo.
+- Save without Web Share: anchor download with the right file name.
+- Save with navigator.canShare/share stubbed: File image/jpeg 358,881 B
+  named f30_proto_iso100_...jpg goes to navigator.share.
+- 390x844 viewport: roll 0-844, footer 640-844; console empty.
+Not checked: real iPhone share sheet / Save Image, EXIF after that path,
+touch scroll and snap on the phone.
+
+-----------------------------------------------------------------------
+26. Computer camera photo and EXIF on disk (E30, 2026-12-26)
+-----------------------------------------------------------------------
+Mac FaceTime HD Camera; still via ffmpeg 640x480 (no EXIF, no ICC).
+Lab run ISO 100: crop 427x320, Q set 3/20, sums 80/118, 422, 61,568 B,
+3.60 bpp, process 83 ms, encode 30 ms.
+Saved JPEG read with Pillow and a byte parser: E1(244) E0(16) E2(604)
+DB(197) DD(4) C0(17) C4(418) DA; ICC 588 B; Make FUJIFILM, Model FinePix
+F30, Software F30 prototype, DateTime 2026:12:26 19:54:41, ExifVersion
+0220, ColorSpace 1, DateTimeOriginal/Digitized 2026:12:26 19:54:41,
+ISO 100. Reference f30_ir_FAR2848.jpg has the same DB(197) DD(4) C0(17)
+C4(418) after its EXIF APP1.
+Not checked: real camera inside the desktop preview browser (it blocked
+the tab); real iPhone camera path unchanged since E28.
+
+-----------------------------------------------------------------------
+27. Lumix DMC-LS2 profile validation (E31, 2026-12-26)
+-----------------------------------------------------------------------
+Scope: the new LS2 core module (prototype/ls2-core.js), its regression
+resources, and F30 regression after the multi-camera UI changes.
+Evidence files: experiments/ls2_core_check.txt,
+experiments/ls2_jpeg_verify_basic.txt, experiments/ls2_jpeg_refs.txt,
+experiments/ls2_exif_check.txt, experiments/ls2_lab_summary.txt,
+experiments/ls2_noise_roundtrip.txt, experiments/multi_camera_check.txt.
+
+A. F30 regression (unchanged core contract)
+- node tools/f30_core_check.js all: PASS (mean abs miss Y 0.18, C 0.21;
+  same as before the LS2 work).
+- node tools/f30_jpeg_check.js sums: PASS (20/20 sets).
+- python3 tools/f30_jpeg_verify.py basic: PASS.
+- Inline page script node --check: PASS; window.F30 export line unchanged.
+
+B. LS2 reference dataset
+- python3 tools/check_ls2_exif.py: 79/79 files pass (Make Panasonic,
+  Model DMC-LS2, Software Ver.1.0, ExifVersion 0220, 2560x1920/1920x2560
+  and one 2048x1536). Catalog: reference/lumix/CATALOG.md.
+
+C. LS2 core numeric checks (node tools/ls2_core_check.js all): 39/39 PASS
+- Tone: measured Kodak table anchored to 255; max abs miss 0.84 code;
+  black 0, white 255; curve monotonic.
+- Colour: mean abs miss 2.67 chroma codes, 0.83 hue degrees over the
+  agreed targets; neutrals do not move; dark skin L* -3.7 vs measured
+  -3.9.
+- Modes: Natural chroma 0.866 and L* -1.3 (targets 0.884, -1.3); Vivid
+  ratio 1.122 mean test (target 1.173; gamut-limited patches pull it down);
+  Cool/Warm linear gains within 1 % of the chart fit; B&W = Rec.601 luma
+  within 1 code (166.0 vs 166.4); Sepia offsets within 1.5 code.
+- Noise (generator, 4 px cell): ISO 80 chroma 3.0-3.1; ISO 400 chroma
+  8.3-8.7 low/mid, luma 6.8 (code 31), 4.2 (code 111), 1.1 (code 244);
+  chroma grows with ISO; luma floor > 0.5.
+- Detail (10-90 % edge rise, 2048x1536 geometry): ISO 80 centre 2.23 px,
+  right edge 2.69 px; ISO 200 3.07; ISO 400 3.72; 1024 px image 1.01 px;
+  measured reference 2.44 px Fine / 2.55 Normal, edges 2.42-2.79, ISO 400
+  3.2-4.0.
+- Encoder: 20 measured sets, sums OK; landscape 4:2:2h with one DQT, one
+  DHT, DRI 0; portrait 4:2:2v with two DQT, four DHT, no DRI; APP1 Exif
+  then APP2 ICC, no APP0; compact EXIF readable; Fine uses finer set than
+  Normal; Node timing 2048x1536: process ~1.5-1.6 s, encode ~0.30 s.
+
+D. LS2 JPEG encoder with Pillow (tools/ls2_jpeg_verify.py)
+- basic: PASS. Synthetic 333x221 landscape and 240x320 portrait cases:
+  sizes, layers, quant tables exactly equal to the measured library set,
+  DQT/DHT/DRI layout, SOF sampling, EXIF, no restart markers; PSNR
+  18.5-48 dB on synthetic patterns; forced set 5 OK.
+- refs all: Fine mode/chart files mostly use set 1; exceptions include
+  DBI400 (camera set 4, encoder set 1 at native size; set 5 on the lab
+  crop) and portrait OUTAP0 (camera set 2, encoder set 1); the three
+  Normal files use sets 19/20 exactly as the camera. Decoded 79-file
+  sweep: 46/79 exact sets (58 %), 68/79 within two sets (86 %).
+
+E. Saved-file noise (experiments/ls2_noise_roundtrip.txt)
+- Flat fields through process + LS2.encodeJPEG, decoded: ISO 80 sigmaY
+  0.88-2.34, sigmaC 1.0-3.0; ISO 100 0.91-2.70 / 1.2-3.4; ISO 200
+  0.94-3.06 / 1.8-5.2; ISO 400 code 28.5/67.2/120/165.5/207.8/231.4:
+  sigmaY 7.16/6.43/4.21/2.86/1.84/1.27, sigmaC 7.98/7.97/7.98/7.28/
+  4.76/2.75. Reference ISO 400 luma targets 7.03/5.8/4.0/2.2/1.56/0.74,
+  chroma 7.3-9.3 mid; ISO 80 luma 1.2-2.1 (PB) to 2.2 (DB), chroma
+  2.3-3.3.
+
+F. Multi-camera profile checks (node tools/camera_profiles_check.js):
+   27/27 PASS
+- Two independent cores loaded; F30 has no modes/quality; LS2 7 modes,
+  ISO 80-400, Fine/Normal, crop 24/35; F30 identity line unchanged.
+- Separate tables: quant libraries differ; ISO tables differ.
+- Functional isolation: same 32x24 gradient gives mean abs code difference
+  6.1 between cores; LS2 options (mode sepia, quality normal, bpp 1.0) do
+  not change F30 output; editing LS2 quant tables does not change F30;
+  unsupported LS2 ISO 3200 falls back to 80; F30 encoder ignores LS2-only
+  options.
+- Framing: 4000x3000 -> F30 2667x2000 at (667,500), LS2 2743x2057 at
+  (629,472); portrait 3000x4000 -> F30 2000x2667, LS2 2057x2743.
+- Page wiring: separate script tag, SW caches ls2-core.js, UI uses
+  cam.core.process/encodeJPEG, selector/mode keys present, per-camera state
+  store, LS2 info sheet present.
+
+G. Browser checks (local page http://127.0.0.1:8765/f30-camera.html,
+   fake camera stream from canvas.captureStream; Chromium preview tab)
+- Load: window.CAMERAS list [f30, ls2]; both cores present; F30 default
+  UI unchanged (mode key hidden, ISO chips 100*..3200, title/mark F30).
+- Camera switch: LS2 shows ISO chips 80*..400, 7 mode chips, Fine/Normal
+  chips, mode key visible, status "LS2 Standard · JPEG Fine · ISO 80";
+  set Warm + Standard JPEG + ISO 400, switch to F30 -> F30 keeps ISO 100
+  and no mode; switch back -> LS2 restores Warm/Standard/400. Info sheet
+  switches F30/LS2 text.
+- F30 fake stream 1280x960 capture: 853x640, Q set 3/20 sums 80/118, 422,
+  DRI 4, 254,817 B, file f30_proto_iso100_look100_...jpg, roll shot 1.
+- LS2 fake stream 1280x960 capture: 878x658, Q set 1/20 sums 261/392,
+  mode 422h, DRI 0, 173,203 B, file
+  ls2_proto_standard_iso80_fine_look100_...jpg; file check segments
+  E1(240) E2(604) DB(132) C0(17) C4(418) DD(4); EXIF Mandatory fields read
+  back (Make Panasonic, Model DMC-LS2, Software LS2 prototype, ISO 80,
+  ExifVersion 0220, ColorSpace 1); roll shot 2; status
+  "live 720x540 ... | LS2 Standard · JPEG Fine rendering".
+- LS2 fake stream 960x1280 portrait capture: 658x878, mode 422v, DQT
+  segments DB(67) DB(67), DHT segments 31/181/31/181, no DRI, title
+  "... 4:2:2 portrait ..."; roll shot 3; stop restores "LS2 rendering".
+- No console errors or warnings in the preview tab.
+
+H. Offline comparison lab (python3 tools/ls2_lab.py)
+- 11 reference cases + synthetic published-ColorChecker patches + saved-
+  file noise table; outputs in experiments/lab_ls2/, numbers in
+  experiments/ls2_lab_summary.txt. Same-input patch case: F30 vs LS2
+  differ (luma p5 68.2 vs 53.0; mean chroma 31.4 vs 33.6). Reference cases
+  are a re-render of decoded LS2 files: tone double-applies, so metrics
+  there are not accuracy (documented).
+
+I. Not checked / limits
+- No paired LS2/iPhone photograph of the same scene; iPhone input is
+  processed sRGB, not RAW. Real iPhone (Safari camera, Files EXIF/ICC,
+  Save/Share) not tested. Fine table choice approximate; no lens
+  distortion/CA/vignetting/WB presets; mixed picture-mode combinations
+  not measured; blue/purple chroma limited by sRGB gamut.
+
+J. Hosted preview check (2026-12-26, preview deploy
+   ls2-multicam-prev-20261226-a, URL
+   https://f30-prototype-camera-35azpj-preview.freebuff.site/f30-camera?rev=ls2b)
+- curl: /f30-camera 200 (158,587 B); /f30-camera.html 307 redirect to
+  /f30-camera; page contains 2 references to ls2-core.js and the title
+  "F30 + LS2 Camera". /ls2-core.js 200 (42,254 B, contains ls2-core-1.0);
+  /sw.js 200 (1,972 B, shell includes ls2-core.js).
+- Chromium tab on the hosted page: window.CAMERAS.list = [f30, ls2];
+  profiles F30 (iso 100..3200, no modes/quality, version f30-core-inline,
+  prefix f30_proto) and LS2 (iso 80/100/200/400, 7 modes, quality
+  fine/normal, version ls2-core-1.0, prefix ls2_proto); service worker
+  controls the page; fresh load is F30 with title "Fujifilm FinePix F30
+  rendering prototype".
+- F30 capture from a 640x480 fake canvas stream: 427x320, Q set 3/20 sums
+  80/118, mode 422, DRI 4, 60,484 B, file f30_proto_iso100_look100_...jpg,
+  segments E1(244) E0(16) E2(604) DB(197) DD(4) C0(17) C4(418), EXIF
+  FUJIFILM / FinePix F30 / F30 prototype / ISO 100 / ExifVersion 0220.
+- Switch to LS2: cap LS2; ISO chips "80* 100 200 400"; modes "Natural
+  Standard* Vivid Cool Warm B&W Sepia"; quality "Fine* Standard JPEG";
+  document title "Panasonic Lumix DMC-LS2 rendering prototype".
+- LS2 capture (fresh fake 640x480 stream; Warm and Standard JPEG chosen
+  in the LS2 pop-up): 439x329, modeCap WARM, Q set 19/20 sums 716/1114,
+  mode 422h, DRI 0, 18,622 B, file
+  ls2_proto_warm_iso80_normal_look100_...jpg, segments E1(240) E2(604)
+  DB(132) C0(17) C4(418) DD(4), EXIF Panasonic / DMC-LS2 / LS2 prototype /
+  ISO 80 / ExifVersion 0220 / ColorSpace 1. Roll held 3 shots (F30 + 2
+  LS2); console messages/errors: none.
+- Harness note: stopping the camera also stops the fake canvas stream
+  track, so a second session needs a new canvas stream. Reusing the
+  stopped stream gave a 2x2 placeholder frame (LS2 qset 20, 1,450 B).
+  This is a fake-stream test artifact, not a page fault (real camera
+  streams are opened again on each start).
+- Hosted page tested with a fake stream only; a real iPhone camera on the
+  hosted page is not tested.
+
+-----------------------------------------------------------------------
+28. LS2 multi-camera review cleanup (E38, 2026-12-26)
+-----------------------------------------------------------------------
+Scope: fresh-eyes review of the LS2 multi-camera change, including the
+camera chooser sheet (E37) present in the working tree.
+
+A. Problems found and fixed
+- Camera sheet: buildModeChips returned early for cameras without modes
+  before setting camOpts / camModeRow / camQualRow hidden -> after
+  LS2 -> F30 the LS2 option rows stayed visible. Hidden flags now set
+  before the early return.
+- Shared code leak: processOpts / encodeOpts / tag read active-camera
+  globals modeId / qualityId. They now read camState[this.id]; encodeOpts
+  passes only iso + quality (no unused mode). LS2 mark/title/qualityInfo
+  moved into LS2_PROFILE; camState built from profile defaults; ls2Crop
+  removed, crop comes from profile cropScale (F30 f30Crop kept for the
+  F30 export line); Info blocks use data-info; generic mode labels
+  (no "Lumix mode" in shared UI/JS); debug coreExports from CAM_REG.
+- Capture race: activeCam() was re-read in finishCapture after 30 ms, so
+  a switch during a capture could mix crop and core. Camera snapshotted
+  at shutter/file start and passed to finishCapture(cam, ...); setCamera
+  ignores switches while busy. One duplicate full-frame getImageData
+  removed.
+- LS2 Info sheet stale numbers (0.45/0.8/1.25 px blur, 0.35 px corner)
+  replaced with core values (1.05/1.05/1.40/1.75 px, 0.70 px edge blur,
+  core-check 2.23/2.69/3.07/3.72 px). LS2 core comments corrected; unused
+  LS2_Q_SUMS removed.
+- SW CACHE bumped f30-camera-v10 -> v11.
+
+B. Checks after the cleanup
+- Inline page script node --check: PASS; ls2-core.js node --check: PASS.
+- node tools/ls2_core_check.js all: 39 passed, 0 failed (results in
+  experiments/ls2_core_check.txt).
+- node tools/camera_profiles_check.js: 34 passed, 0 failed (results in
+  experiments/multi_camera_check.txt); new checks cover neutral shared
+  labels, own-state option builders, data-info Info blocks, chooser rows
+  hidden before the no-modes return, capture camera snapshot and LS2 Info
+  sheet softness vs the core.
+- node tools/ls2_jpeg_check.js sums: OK; python3 tools/ls2_jpeg_verify.py
+  basic: PASS; node tools/f30_core_check.js all: Y 0.18–0.20 / C 0.21–0.22
+  (noise test random, same range as before); f30_jpeg_check.js sums: OK;
+  f30_jpeg_verify.py basic: PASS.
+
+C. Browser check (local page http://127.0.0.1:8765/f30-camera.html,
+   fake 640x480 canvas stream, Chromium preview tab, after one reload to
+   activate SW cache v11)
+- Camera key opens "Camera look" sheet, cards [f30*, ls2]; LS2 profile
+  mark "Lumix DMC-LS2", title "Panasonic Lumix DMC-LS2 rendering
+  prototype", quality chip label "Standard JPEG".
+- LS2 card: camOpts visible, 7 mode chips, Fine* / Standard JPEG chips,
+  mode key title "LS2 picture mode: Standard"; F30 card: camOpts hidden,
+  mode chips 0; Info blocks: F30 shown, LS2 hidden on F30 and reversed on
+  LS2.
+- LS2 Warm + Standard JPEG capture: 439x329, Q set 19/20 sums 716/1114,
+  422h, DRI 0, 17,118 B, file ls2_proto_warm_iso80_normal_look100_...jpg,
+  EXIF Panasonic / DMC-LS2 / LS2 prototype / ISO 80 / ExifVersion 0220 /
+  ColorSpace 1, segments E1(240) E2(604) DB(132) C0(17) C4(418) DD(4).
+- F30 capture: 427x320, Q set 3/20 sums 80/118, 422, DRI 4, 58,673 B,
+  EXIF FUJIFILM / FinePix F30 / F30 prototype / ISO 100; segments
+  E1(244) E0(16) E2(604) DB(197) DD(4) C0(17) C4(418). Console empty.
+
+D. Hosted preview check (deploy ls2-review-fixes-20261226-a, URL
+   https://f30-prototype-camera-35azpj-preview.freebuff.site/f30-camera?rev=review3)
+- curl: page 200 (165,762 B, contains camSheet), ls2-core.js 200
+  (42,428 B, contains qualityInfo), sw.js cache f30-camera-v11.
+- Chromium: first load after deploy was controlled by the old worker and
+  ran the old cached core (old labels); after one reload cache v11 and
+  the new profile are active: mark/title/quality chip labels correct,
+  mode key title "LS2 picture mode: Standard".
+- LS2 Standard/Fine fake-stream capture: 439x329, Q set 1/20 sums
+  261/392, 422h, DRI 0, 35,862 B, Panasonic/DMC-LS2 EXIF, segments
+  E1(240) E2(604) DB(132) C0(17) C4(418) DD(4); console empty.
+
+E. Left before "done" (not code regressions; limits to accept or plan)
+- Real iPhone test and a paired LS2/iPhone photo set are still missing;
+  accuracy remains chart- and reference-file-based.
+- LS2 preview softness/noise runs on the CPU; no GPU/Worker offload.
+- Not modelled: lens distortion, CA, vignetting, WB presets, mixed
+  picture modes, exact NR algorithm.
+- Small leftovers: legacy f30Url / shot.camLabel names in shared JS and
+  f30_debug file name; SW static fallback returns page HTML if an asset
+  fetch fails offline; per-camera CSS colour hooks and chooser card text
+  ("picture modes") are tuned for the current two cameras.

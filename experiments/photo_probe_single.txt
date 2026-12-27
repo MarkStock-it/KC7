@@ -1,1 +1,103 @@
-<<experiments/photo_probe_single.txt>>
+Single-photo probe (not a pair)
+===============================
+Date: 2026-12-25
+File: one attachment from chat, 1102x817, re-encoded by the chat app
+(tools/photo_probe.py). Only one of the two promised photos arrived.
+
+Measured numbers
+----------------
+file: .cloud-attachments/149fadadff37cf22606a4e9782ed71474e9495caec99769e1e1749472bf00f64.jpg
+size: 1102x817   ICC: Display P3   EXIF camera: - / -
+EXIF tags: Exif.ExifImageHeight, Exif.ExifImageWidth, ExifOffset
+
+White clipping (sRGB-converted pixels)
+  >= 251 R       0.02 %
+  >= 251 G       0.07 %
+  >= 251 B       0.01 %
+  >= 251 all>=   0.00 %
+  luma >= 251   0.01 %
+  luma >= 245   0.02 %   luma >= 240   0.05 %
+  raw profile pixels >= 251: R 0.02 G 0.07 B 0.01 %
+
+Dark end
+  <= 4: R 0.00 G 0.00 B 0.30 %
+  luma p0.1/p1/p5/p25/p50/p75/p95/p99: 17 18 20 43 93 151 202 223
+  min luma 13
+
+Block noise (32 px blocks, lowest 20 %% by sigmaY per luma bin)
+  luma bin     blocks   sigY   sigC
+    0-32          103   3.06   1.80
+   32-64          173   9.81   1.79
+   64-96          162  26.61   3.06
+   96-128         127  22.44   2.36
+  128-160         120  16.41   1.14
+  160-192         118  12.21   1.70
+  192-224          45   8.77   2.15
+  224-256           2   -
+  sigY_mid (f30_stats rule, bins 64-192): 19.42   sigC_mid: 2.07
+
+Shadow tint, near-neutral pixels (chroma <= 10 %% luma)
+  luma band     n        R    G    B    B/G    R/G   F30 target B/G
+   10-18      3538     19   18   14   0.78   1.06   
+   18-30     70805     23   21   21   1.00   1.10   1.14-1.21
+   30-46     40837     39   38   37   0.97   1.03   1.10-1.14
+   46-60     24987     53   52   52   1.00   1.02   
+   60-75     14230     67   66   66   1.00   1.02   ~1.05
+   75-95     13552     85   86   83   0.97   0.99   1.00-1.02
+   95-140    68706    125  125  122   0.98   1.00   
+
+Regions (median RGB, Lab LCh)
+  region             x0  y0   x1   y1    R    G    B      L*    C*   h_ab
+  leaves bright     390  90  520  210   181  201  132   78.0  37.1 119.4
+  leaves shaded     380 380  520  520    32   34   25   12.7   6.5 117.5
+  leaf yellow       250 175  330  260   135  140  119   57.3  12.1 118.5
+  skin cheek        760 490  850  560    79   57   48   26.2  12.6  48.5
+  skin arm          560 420  640  540    76   69   43   29.3  16.8  95.8
+  white shirt       640 640  820  800   205  196  177   79.4  10.7  90.4
+  AC white          122 440  168  470   116  114  110   48.2   2.7  96.7
+  concrete pillar   800  90  880  220   139  137  125   56.9   6.9 102.6
+  wall dark          30 200  100  330   130  121  112   51.4   6.4  73.8
+  ground dark       330 720  500  800    74   69   44   29.1  16.1  98.2
+  sky               560  10  640   50    95  104   96   43.0   6.1 147.1
+  wrist skin        960 330 1005  375   124   99   84   44.0  14.5  58.0
+
+Notes (labels per AGENTS.md)
+----------------------------
+- VERIFIED FACT: file has ICC "Display P3" (Apple Inc. 2022) and EXIF with
+  only width/height. The 25 F30 camera files in reference/raw have no ICC and
+  keep Make/Model "FUJIFILM FinePix F30". The chat app resized both the
+  attached photo and the earlier phone screenshot (same JPEG quality tables
+  mean 5.9/9.6, 4:2:0); the screenshot has no ICC, the photo has Display P3.
+- VERIFIED FACT: the app-like pipeline (downscale to 1102 wide, JPEG 4:2:0
+  q90) does not change the F30 dark-neutral tint: pb_26 B/G 1.20 -> 1.20,
+  pb_32 1.13 -> 1.13. So the missing blue tint in the photo (B/G 0.95-1.00
+  at code 18-30, R/G 1.10) is not a resize artifact.
+- VERIFIED FACT: F30 low-light camera files: pb_26 B/G 1.20, pb_28 1.13,
+  pb_30 1.19, pb_32 1.20 at code 18-30; bright scenes pb_01/pb_08 clip
+  10.8-15.2 % / 11.0-12.1 % of pixels at 251+ per channel.
+- OBSERVATION: photo white clip is 0.02/0.07/0.01 % (R/G/B at 251+); lamp
+  box 99th percentile of brightest channel 242, max 255 -> soft roll-off.
+- OBSERVATION: photo black floor: min 13, p0.1 16.9, p1 18.0, p5 19.7;
+  F30 studio ramp maps 0 -> 19; F30 daylight refs p0.1 10.1 (pb_01) and
+  15.2 (pb_08); F30 stage refs p0.1 0.5-5.9 (pb_26/28/30), 19.2 (pb_32).
+- OBSERVATION: flat-window noise at 1102 wide (24x24, lowest 5 of 40-code
+  bands): code 0-40 0.53/1.01, 40-80 0.38/0.00, 80-120 1.15/0.69,
+  120-160 1.33/0.91, 160-200 0.76/0.83, 200-240 3.19/1.47 (sigY/sigC).
+  Same estimator on F30 refs downscaled to 1102 wide: pb_26 (ISO 200)
+  0-40 0.59/1.36, 40-80 1.64/2.76, 80-120 2.45/2.54; pb_08 (ISO 100)
+  40-80 0.78/2.04, 80-120 1.06/4.53; pb_04 (ISO 100) 0-40 0.75/0.51.
+- OPEN LIMIT: resize factor is unknown (2.58x from a 2848-wide F30 file,
+  3.66x from a 4032-wide iPhone file), so noise sigma cannot be converted
+  back to camera resolution and cannot identify the camera.
+- HYPOTHESIS (camera): likely the iPhone 17 Pro Max photo. Reasons:
+  Apple Display P3 ICC; dark neutrals warm/neutral (B/G 0.95-1.00, R/G
+  1.10) instead of the F30's blue (1.13-1.21); bright lamp with soft
+  highlight roll-off (99 % of lamp box max channel <= 242) and almost no
+  clipped pixels, while the F30 clips hard in bright scenes and its stage
+  frames clip up to 8.6 % in B. Counter-evidence: lifted black floor (~18)
+  and low noise fit an F30 ISO 100 file downscaled; not exclusive (phone
+  night mode also lifts shadows). No camera tag in the file. Confidence:
+  moderate. The F30 photo of the pair would settle it.
+- OPEN LIMIT: no colour reference (chart or known material) in frame, so
+  F30 colour deltas (dC, dh) cannot be measured on this photo; the region
+  table only describes the colours present.

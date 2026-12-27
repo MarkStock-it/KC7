@@ -1,1 +1,15 @@
-<<experiments/m0_f30_stats_brief.txt>>
+f30_pb_01.jpg  2136x2848 ISO 100  1/60s    f/8.0   8.0mm  clipD 0.00/0.00/0.19  clipB 10.76/15.24/15.13  Y50 118  sigY_mid 2.88  sigC_mid 1.21  dqtmean 1.1/1.0
+f30_pb_03.jpg  2848x2136 ISO 100  1/105s   f/5.0  10.4mm  clipD 0.00/0.00/0.06  clipB 5.84/5.88/5.84  Y50 114  sigY_mid 4.67  sigC_mid 1.30  dqtmean 1.2/1.8
+f30_pb_04.jpg  2848x2136 ISO 100  1/90s    f/5.0   8.0mm  clipD 1.15/1.66/4.31  clipB 0.24/0.02/0.03  Y50 55  sigY_mid 9.88  sigC_mid 3.56  dqtmean 3.0/4.4
+f30_pb_05.jpg  2848x2136 ISO 200  1/250s   f/2.8   8.0mm  clipD 0.08/0.05/0.09  clipB 1.03/0.99/1.34  Y50 102  sigY_mid 7.64  sigC_mid 2.40  dqtmean 2.7/4.3
+f30_pb_08.jpg  2848x2136 ISO 100  1/450s   f/2.8   8.0mm  clipD 0.01/0.03/0.03  clipB 12.05/10.98/9.35  Y50 96  sigY_mid 7.47  sigC_mid 2.65  dqtmean 2.2/2.7
+f30_pb_11.jpg  2848x2136 ISO 100  1/400s   f/5.0   8.0mm  clipD 0.39/1.22/1.60  clipB 1.94/3.62/4.43  Y50 98  sigY_mid 7.08  sigC_mid 1.43  dqtmean 2.7/4.3
+f30_pb_15.jpg  2848x2136 ISO 200  1/240s   f/5.0  24.0mm  clipD 0.02/0.05/0.08  clipB 0.55/0.13/0.29  Y50 97  sigY_mid 3.68  sigC_mid 1.14  dqtmean 1.6/1.8
+f30_pb_16.jpg  2136x2848 ISO 200  1/280s   f/4.3  18.1mm  clipD 0.47/1.08/2.12  clipB 0.03/0.01/0.02  Y50 41  sigY_mid 3.75  sigC_mid 1.50  dqtmean 1.4/1.8
+f30_pb_22.jpg  2848x2136 ISO 400  1/160s   f/5.0  24.0mm  clipD 0.37/0.04/0.26  clipB 3.18/2.73/3.31  Y50 84  sigY_mid 4.50  sigC_mid 1.80  dqtmean 2.1/2.7
+f30_pb_24.jpg  2848x2136 ISO 200  1/220s   f/2.8   8.0mm  clipD 0.03/0.22/0.35  clipB 0.72/0.82/0.71  Y50 105  sigY_mid 2.27  sigC_mid 1.30  dqtmean 1.3/1.8
+f30_pb_26.jpg  2136x2848 ISO 200  1/400s   f/5.0  24.0mm  clipD 18.32/8.26/0.48  clipB 0.01/0.04/0.60  Y50 11  sigY_mid 5.32  sigC_mid 3.02  dqtmean 1.1/1.0
+f30_pb_28.jpg  2136x2848 ISO 400  1/500s   f/5.0  24.0mm  clipD 1.04/33.04/24.82  clipB 0.01/0.02/0.03  Y50 12  sigY_mid 9.20  sigC_mid 2.28  dqtmean 1.4/1.8
+f30_pb_30.jpg  2848x2136 ISO 3200 1/34s    f/5.0   8.0mm  clipD 3.99/1.61/0.22  clipB 1.33/2.69/5.78  Y50 85  sigY_mid 4.40  sigC_mid 2.79  dqtmean 2.2/3.5
+f30_pb_32.jpg  2136x2848 ISO 3200 1/150s   f/5.0  24.0mm  clipD 0.01/0.04/0.00  clipB 2.14/0.77/8.61  Y50 72  sigY_mid 4.68  sigC_mid 2.83  dqtmean 2.2/3.5
+f30_pb_36.jpg  2848x2136 ISO 800  1/120s   f/5.0  24.0mm  clipD 0.00/0.00/0.00  clipB 1.43/1.14/1.93  Y50 79  sigY_mid 2.55  sigC_mid 1.61  dqtmean 1.8/2.7
