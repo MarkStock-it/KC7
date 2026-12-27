@@ -1,1 +1,1 @@
-PLACEHOLDER_SITE_WORKER_JS
+<<site/worker.js>>

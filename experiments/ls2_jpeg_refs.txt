@@ -1,1 +1,1 @@
-PLACEHOLDER_LS2_JPEG_REFS
+<<experiments/ls2_jpeg_refs.txt>>

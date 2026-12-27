@@ -1,1 +1,1 @@
-PLACEHOLDER_F30_IMAGE_SCIENCE
+<<research/f30-image-science.md>>

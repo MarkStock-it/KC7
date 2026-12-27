@@ -1,1 +1,1 @@
-PLACEHOLDER_RENDERING_PIPELINE
+<<docs/rendering-pipeline.md>>

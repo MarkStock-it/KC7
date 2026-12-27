@@ -1,1 +1,1 @@
-PLACEHOLDER_LUMIX_LS2_IMAGE_SCIENCE
+<<research/lumix-ls2-image-science.md>>

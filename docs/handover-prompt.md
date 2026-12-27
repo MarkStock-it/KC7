@@ -1,1 +1,1 @@
-PLACEHOLDER_HANDOVER_PROMPT
+<<docs/handover-prompt.md>>

@@ -1,1 +1,1 @@
-PLACEHOLDER_CYBERSHOT_IMAGE_SCIENCE
+<<research/cybershot-image-science.md>>

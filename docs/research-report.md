@@ -1,1 +1,1 @@
-PLACEHOLDER_RESEARCH_REPORT
+<<docs/research-report.md>>

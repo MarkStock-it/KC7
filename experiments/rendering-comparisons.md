@@ -1,1 +1,1 @@
-PLACEHOLDER_RENDERING_COMPARISONS
+<<experiments/rendering-comparisons.md>>

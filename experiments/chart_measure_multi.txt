@@ -1,1 +1,1 @@
-PLACEHOLDER_CHART_MEASURE_MULTI
+<<experiments/chart_measure_multi.txt>>

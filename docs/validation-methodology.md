@@ -1,1 +1,1 @@
-PLACEHOLDER_VALIDATION_METHODOLOGY
+<<docs/validation-methodology.md>>

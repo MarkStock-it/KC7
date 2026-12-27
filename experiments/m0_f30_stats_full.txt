@@ -1,1 +1,1 @@
-PLACEHOLDER_M0_F30_STATS_FULL
+<<experiments/m0_f30_stats_full.txt>>

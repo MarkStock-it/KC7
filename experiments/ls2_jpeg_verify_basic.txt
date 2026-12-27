@@ -1,1 +1,1 @@
-PLACEHOLDER_LS2_JPEG_VERIFY_BASIC
+<<experiments/ls2_jpeg_verify_basic.txt>>

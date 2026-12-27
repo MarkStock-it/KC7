@@ -1,1 +1,1 @@
-PLACEHOLDER_COMPACT_GPU_JS
+<<prototype/compact-gpu.js>>

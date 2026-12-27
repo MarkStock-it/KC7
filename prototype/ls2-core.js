@@ -1,1 +1,1 @@
-PLACEHOLDER_LS2_CORE_JS
+<<prototype/ls2-core.js>>

@@ -1,1 +1,1 @@
-PLACEHOLDER_MULTI_CAMERA_SYSTEM
+<<docs/multi-camera-system.md>>

@@ -1,1 +1,1 @@
-PLACEHOLDER_ARCHITECTURE
+<<docs/architecture.md>>

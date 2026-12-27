@@ -1,1 +1,1 @@
-PLACEHOLDER_CYBERSHOT_CORE_JS
+<<prototype/cybershot-core.js>>

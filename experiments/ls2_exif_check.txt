@@ -1,1 +1,1 @@
-PLACEHOLDER_LS2_EXIF_CHECK
+<<experiments/ls2_exif_check.txt>>

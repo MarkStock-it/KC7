@@ -1,1 +1,1 @@
-PLACEHOLDER_CAMERA_PROFILE_ARCH
+<<research/camera-profile-architecture.md>>

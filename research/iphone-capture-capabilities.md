@@ -1,1 +1,1 @@
-PLACEHOLDER_IPHONE_CAPTURE
+<<research/iphone-capture-capabilities.md>>

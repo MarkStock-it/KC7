@@ -1,1 +1,1 @@
-PLACEHOLDER_EXPERIMENT_LOG
+<<experiments/experiment-log.md>>

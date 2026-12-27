@@ -1,1 +1,1 @@
-PLACEHOLDER_PROTOTYPE_CORE_CHECK_BEFORE
+<<experiments/prototype_core_check_before.txt>>

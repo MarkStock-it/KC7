@@ -1,1 +1,1 @@
-PLACEHOLDER_NOISE_ESTIMATOR_AUDIT
+<<experiments/noise_estimator_audit.txt>>

@@ -1,1 +1,1 @@
-PLACEHOLDER_M0_IR_STATS_FULL
+<<experiments/m0_ir_stats_full.txt>>

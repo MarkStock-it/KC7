@@ -1,1 +1,1 @@
-PLACEHOLDER_PHOTO_PROBE_SINGLE
+<<experiments/photo_probe_single.txt>>

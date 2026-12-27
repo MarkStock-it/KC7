@@ -1,1 +1,1 @@
-PLACEHOLDER_LS2_LAB_SUMMARY
+<<experiments/ls2_lab_summary.txt>>

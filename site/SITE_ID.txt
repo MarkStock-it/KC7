@@ -1,1 +1,1 @@
-PLACEHOLDER_SITE_ID_TXT
+<<site/SITE_ID.txt>>

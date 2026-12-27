@@ -1,1 +1,1 @@
-PLACEHOLDER_SW_JS
+<<prototype/sw.js>>
